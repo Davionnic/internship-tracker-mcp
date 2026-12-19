@@ -3,7 +3,7 @@
 A [Model Context Protocol](https://modelcontextprotocol.io) server that lets AI
 assistants such as Claude Desktop work with the
 [internship application tracker](https://github.com/Davionnic/internship-application-tracker)
-API: list and search applications, filter them by status, and look up a single application, and add new applications.
+API: list and search applications, filter them by status, and look up a single application, add new applications, and update them.
 
 ## Tools
 
@@ -29,3 +29,4 @@ source .venv/bin/activate
 pip install -e ".[dev]"
 pytest
 ```
+| `update_application` | Change some fields of an application by `application_id`; fields left out stay unchanged. `clear_fields` empties optional fields such as `deadline` or `notes`. Returns the updated record. |

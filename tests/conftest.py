@@ -76,6 +76,14 @@ class FakeTracker:
                 return httpx.Response(200, json=next(a for a in self.applications if a["id"] == app_id))
             if len(parts) == 3 and parts[2] == "contacts":
                 return httpx.Response(200, json=self.contacts.get(app_id, []))
+        if request.method == "PATCH" and parts[0] == "applications" and len(parts) == 2 and parts[1].isdigit():
+            app_id = int(parts[1])
+            row = next((a for a in self.applications if a["id"] == app_id), None)
+            if row is None:
+                return httpx.Response(404, json={"detail": "Application not found"})
+            row.update(json.loads(request.content))
+            row["updated_at"] = "2026-12-19 09:00:00"
+            return httpx.Response(200, json=row)
         return httpx.Response(404, json={"detail": "Not Found"})
 
 

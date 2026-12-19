@@ -147,6 +147,54 @@ async def add_application(
     return await _call(get_client().create_application(payload))
 
 
+ClearableField = Literal["link", "date_applied", "notes", "deadline", "follow_up_date"]
+
+
+@mcp.tool()
+async def update_application(
+    application_id: ApplicationId,
+    company: Annotated[str | None, Field(max_length=200, description="New company name")] = None,
+    role: Annotated[str | None, Field(max_length=200, description="New role")] = None,
+    link: Annotated[str | None, Field(description="New job posting URL (http or https)")] = None,
+    date_applied: Annotated[DateText | None, Field(description="New date applied, YYYY-MM-DD")] = None,
+    status: Annotated[Status | None, Field(description="New status")] = None,
+    notes: Annotated[str | None, Field(max_length=2000, description="New notes (replaces the old notes)")] = None,
+    deadline: Annotated[DateText | None, Field(description="New deadline, YYYY-MM-DD")] = None,
+    follow_up_date: Annotated[
+        DateText | None, Field(description="New follow-up date, YYYY-MM-DD")
+    ] = None,
+    clear_fields: Annotated[
+        list[ClearableField] | None,
+        Field(description="Optional fields to empty, for example deadline or notes"),
+    ] = None,
+) -> dict[str, Any]:
+    """Update some fields of an application. Fields left out stay unchanged; use clear_fields to empty one."""
+    changes: dict[str, Any] = {}
+    if company is not None:
+        changes["company"] = _validate(check_text, company, "company", 200, required=True)
+    if role is not None:
+        changes["role"] = _validate(check_text, role, "role", 200, required=True)
+    if status is not None:
+        changes["status"] = status
+    optional = {
+        "link": _validate(check_url, link, "link"),
+        "date_applied": _validate(check_date, date_applied, "date_applied"),
+        "notes": _validate(check_text, notes, "notes", 2000),
+        "deadline": _validate(check_date, deadline, "deadline"),
+        "follow_up_date": _validate(check_date, follow_up_date, "follow_up_date"),
+    }
+    changes.update({k: v for k, v in optional.items() if v is not None})
+    for field in clear_fields or []:
+        if field in changes:
+            raise ToolError(f"{field}: cannot be given a new value and listed in clear_fields")
+        changes[field] = None
+    if not changes:
+        raise ToolError(
+            "Nothing to update: give at least one field to change, or list fields in clear_fields."
+        )
+    return await _call(get_client().update_application(application_id, changes))
+
+
 def main() -> None:
     try:
         Settings.from_env()

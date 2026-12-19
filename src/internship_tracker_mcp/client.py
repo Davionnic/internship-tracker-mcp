@@ -78,6 +78,20 @@ class TrackerClient:
     async def list_due(self, days: int) -> dict:
         return await self.request("GET", "/applications/due", params={"days": days})
 
+    async def create_contact(self, application_id: int, payload: dict[str, Any]) -> dict:
+        return await self.request(
+            "POST", f"/applications/{application_id}/contacts", json=payload
+        )
+
+    async def get_contact(self, contact_id: int) -> dict:
+        return await self.request("GET", f"/contacts/{contact_id}")
+
+    async def update_contact(self, contact_id: int, changes: dict[str, Any]) -> dict:
+        return await self.request("PATCH", f"/contacts/{contact_id}", json=changes)
+
+    async def delete_contact(self, contact_id: int) -> None:
+        await self.request("DELETE", f"/contacts/{contact_id}")
+
     async def list_applications(self, params: dict[str, Any] | None = None) -> list[dict]:
         return await self.request("GET", "/applications", params=params or {})
 

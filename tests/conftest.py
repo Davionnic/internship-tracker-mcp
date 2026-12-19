@@ -72,14 +72,32 @@ class FakeTracker:
             self.applications.append(row)
             return httpx.Response(201, json=row)
         parts = request.url.path.strip("/").split("/")
-        if request.method == "GET" and parts[0] == "applications" and len(parts) >= 2 and parts[1].isdigit():
+        if parts[0] == "applications" and len(parts) >= 2 and parts[1].isdigit() and (request.method == "GET" or (request.method == "POST" and len(parts) == 3 and parts[2] == "contacts")):
             app_id = int(parts[1])
             if not any(a["id"] == app_id for a in self.applications):
                 return httpx.Response(404, json={"detail": "Application not found"})
-            if len(parts) == 2:
+            if request.method == "GET" and len(parts) == 2:
                 return httpx.Response(200, json=next(a for a in self.applications if a["id"] == app_id))
             if len(parts) == 3 and parts[2] == "contacts":
-                return httpx.Response(200, json=self.contacts.get(app_id, []))
+                if request.method == "GET":
+                    return httpx.Response(200, json=self.contacts.get(app_id, []))
+                if request.method == "POST":
+                    body = json.loads(request.content)
+                    new_id = max((c["id"] for rows in self.contacts.values() for c in rows), default=0) + 1
+                    contact = {
+                        "id": new_id,
+                        "application_id": app_id,
+                        "name": body["name"],
+                        "email": None,
+                        "phone": None,
+                        "linkedin": None,
+                        "notes": None,
+                        "created_at": "2026-12-01 08:00:00",
+                        "updated_at": "2026-12-01 08:00:00",
+                    }
+                    contact.update(body)
+                    self.contacts.setdefault(app_id, []).append(contact)
+                    return httpx.Response(201, json=contact)
         if request.method == "PATCH" and parts[0] == "applications" and len(parts) == 2 and parts[1].isdigit():
             app_id = int(parts[1])
             row = next((a for a in self.applications if a["id"] == app_id), None)
@@ -95,6 +113,22 @@ class FakeTracker:
             self.applications = [a for a in self.applications if a["id"] != app_id]
             self.contacts.pop(app_id, None)
             return httpx.Response(204)
+        if parts[0] == "contacts" and len(parts) == 2 and parts[1].isdigit():
+            contact_id = int(parts[1])
+            found = next(
+                (c for rows in self.contacts.values() for c in rows if c["id"] == contact_id), None
+            )
+            if found is None:
+                return httpx.Response(404, json={"detail": "Contact not found"})
+            if request.method == "GET":
+                return httpx.Response(200, json=found)
+            if request.method == "PATCH":
+                found.update(json.loads(request.content))
+                return httpx.Response(200, json=found)
+            if request.method == "DELETE":
+                rows = self.contacts[found["application_id"]]
+                rows.remove(found)
+                return httpx.Response(204)
         return httpx.Response(404, json={"detail": "Not Found"})
 
 
@@ -111,8 +145,8 @@ def client(tracker):
     server.set_client(None)
 
 
-async def call(name, **args):
-    return await server.mcp.call_tool(name, args)
+async def call(tool_name, **args):
+    return await server.mcp.call_tool(tool_name, args)
 
 
 def result_data(result):

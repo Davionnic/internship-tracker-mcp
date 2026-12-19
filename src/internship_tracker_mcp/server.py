@@ -12,7 +12,7 @@ from pydantic import Field
 from . import __version__
 from .client import TrackerClient, TrackerError
 from .config import ConfigError, Settings
-from .validation import check_date, check_text, check_url
+from .validation import check_date, check_email, check_text, check_url
 
 STATUSES = ("applied", "assessment", "interview", "offer", "rejected", "withdrawn")
 # Same as CLOSED_STATUSES in the tracker: these no longer need reminders.
@@ -299,6 +299,104 @@ async def application_stats() -> dict[str, Any]:
         "overdue_reminders": len(due["overdue"]),
         "reminders_due_next_7_days": len(due["due_soon"]),
     }
+
+ContactId = Annotated[int, Field(ge=1, description="Id of the recruiter contact")]
+ClearableContactField = Literal["email", "phone", "linkedin", "notes"]
+
+
+def _contact_fields(
+    email: str | None, phone: str | None, linkedin: str | None, notes: str | None
+) -> dict[str, Any]:
+    checked = {
+        "email": _validate(check_email, email),
+        "phone": _validate(check_text, phone, "phone", 50),
+        "linkedin": _validate(check_url, linkedin, "linkedin"),
+        "notes": _validate(check_text, notes, "notes", 2000),
+    }
+    return {k: v for k, v in checked.items() if v is not None}
+
+
+@mcp.tool()
+async def list_contacts(application_id: ApplicationId) -> dict[str, Any]:
+    """List the recruiter contacts linked to an application."""
+    contacts = await _call(get_client().list_contacts(application_id))
+    return {"application_id": application_id, "count": len(contacts), "contacts": contacts}
+
+
+@mcp.tool()
+async def add_contact(
+    application_id: ApplicationId,
+    name: Annotated[RequiredName, Field(description="Contact's name")],
+    email: Annotated[str | None, Field(max_length=320, description="Email address")] = None,
+    phone: Annotated[str | None, Field(max_length=50, description="Phone number")] = None,
+    linkedin: Annotated[str | None, Field(description="LinkedIn profile URL (http or https)")] = None,
+    notes: Annotated[str | None, Field(max_length=2000, description="Notes about the contact")] = None,
+) -> dict[str, Any]:
+    """Add a recruiter contact to an application and return the stored contact."""
+    payload: dict[str, Any] = {"name": _validate(check_text, name, "name", 200, required=True)}
+    payload.update(_contact_fields(email, phone, linkedin, notes))
+    return await _call(get_client().create_contact(application_id, payload))
+
+
+@mcp.tool()
+async def update_contact(
+    contact_id: ContactId,
+    name: Annotated[str | None, Field(max_length=200, description="New name")] = None,
+    email: Annotated[str | None, Field(max_length=320, description="New email address")] = None,
+    phone: Annotated[str | None, Field(max_length=50, description="New phone number")] = None,
+    linkedin: Annotated[
+        str | None, Field(description="New LinkedIn profile URL (http or https)")
+    ] = None,
+    notes: Annotated[str | None, Field(max_length=2000, description="New notes")] = None,
+    clear_fields: Annotated[
+        list[ClearableContactField] | None,
+        Field(description="Optional fields to empty, for example email or phone"),
+    ] = None,
+) -> dict[str, Any]:
+    """Update some fields of a recruiter contact. Fields left out stay unchanged; use clear_fields to empty one."""
+    changes: dict[str, Any] = {}
+    if name is not None:
+        changes["name"] = _validate(check_text, name, "name", 200, required=True)
+    changes.update(_contact_fields(email, phone, linkedin, notes))
+    for field in clear_fields or []:
+        if field in changes:
+            raise ToolError(f"{field}: cannot be given a new value and listed in clear_fields")
+        changes[field] = None
+    if not changes:
+        raise ToolError(
+            "Nothing to update: give at least one field to change, or list fields in clear_fields."
+        )
+    return await _call(get_client().update_contact(contact_id, changes))
+
+
+@mcp.tool()
+async def delete_contact(
+    contact_id: ContactId,
+    confirm: Annotated[
+        bool,
+        Field(
+            description=(
+                "Must be true to delete. Without it the tool only shows which contact "
+                "would be deleted."
+            )
+        ),
+    ] = False,
+) -> dict[str, Any]:
+    """Delete a recruiter contact. Cannot be undone; requires confirm=true."""
+    client = get_client()
+    contact = await _call(client.get_contact(contact_id))
+    label = f"{contact['name']} (contact id {contact_id})"
+    if not confirm:
+        return {
+            "deleted": False,
+            "contact": contact,
+            "message": (
+                f"Nothing was deleted. Call delete_contact again with confirm=true to "
+                f"permanently delete {label}."
+            ),
+        }
+    await _call(client.delete_contact(contact_id))
+    return {"deleted": True, "contact": contact, "message": f"Deleted {label}."}
 
 
 def main() -> None:

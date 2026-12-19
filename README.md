@@ -52,7 +52,7 @@ You need Python 3.11 or newer and a running tracker API.
    ```
 
    This installs the `internship-tracker-mcp` command, which runs the server
-   on stdio. You can also start it with `python -m internship_tracker_mcp.server`.
+   on stdio. You can also start it with `python -m internship_tracker_mcp`.
 
 ### Configuration
 
@@ -112,7 +112,7 @@ Servers**, **View raw config**) and add the same entry to `mcp_config.json`:
 
 If you prefer not to install the package, both clients can instead run the
 module directly: set `"command"` to the virtual environment's `python` and
-`"args"` to `["-m", "internship_tracker_mcp.server"]`.
+`"args"` to `["-m", "internship_tracker_mcp"]`.
 
 ## Tools
 

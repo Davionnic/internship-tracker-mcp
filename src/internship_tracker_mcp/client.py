@@ -60,6 +60,12 @@ class TrackerClient:
                 "Check that TRACKER_BASE_URL points at the tracker API."
             ) from exc
 
+    async def get_application(self, application_id: int) -> dict:
+        return await self.request("GET", f"/applications/{application_id}")
+
+    async def list_contacts(self, application_id: int) -> list[dict]:
+        return await self.request("GET", f"/applications/{application_id}/contacts")
+
     async def list_applications(self, params: dict[str, Any] | None = None) -> list[dict]:
         return await self.request("GET", "/applications", params=params or {})
 

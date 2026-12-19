@@ -83,6 +83,25 @@ async def list_applications(
     return {"total_matching": total, "returned": len(applications), "applications": applications}
 
 
+ApplicationId = Annotated[int, Field(ge=1, description="Id of the application")]
+
+
+@mcp.tool()
+async def get_application(
+    application_id: ApplicationId,
+    include_contacts: Annotated[
+        bool, Field(description="Also return the recruiter contacts linked to the application")
+    ] = False,
+) -> dict[str, Any]:
+    """Get one internship application by id, optionally with its recruiter contacts."""
+    client = get_client()
+    application = await _call(client.get_application(application_id))
+    if include_contacts:
+        application = dict(application)
+        application["contacts"] = await _call(client.list_contacts(application_id))
+    return application
+
+
 def main() -> None:
     try:
         Settings.from_env()

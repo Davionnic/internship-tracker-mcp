@@ -29,4 +29,4 @@ packages = ["src/internship_tracker_mcp"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
-asyncio_default_fixture_loop_scope = fixture
+asyncio_default_fixture_loop_scope = "function"

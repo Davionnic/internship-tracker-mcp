@@ -33,6 +33,7 @@ class FakeTracker:
         self.applications = list(applications or [])
         self.requests: list[httpx.Request] = []
         self.down = False
+        self.contacts: dict[int, list[dict]] = {}
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -52,6 +53,15 @@ class FakeTracker:
                     or q in (a["notes"] or "").lower()
                 ]
             return httpx.Response(200, json=rows)
+        parts = request.url.path.strip("/").split("/")
+        if request.method == "GET" and parts[0] == "applications" and len(parts) >= 2 and parts[1].isdigit():
+            app_id = int(parts[1])
+            if not any(a["id"] == app_id for a in self.applications):
+                return httpx.Response(404, json={"detail": "Application not found"})
+            if len(parts) == 2:
+                return httpx.Response(200, json=next(a for a in self.applications if a["id"] == app_id))
+            if len(parts) == 3 and parts[2] == "contacts":
+                return httpx.Response(200, json=self.contacts.get(app_id, []))
         return httpx.Response(404, json={"detail": "Not Found"})
 
 

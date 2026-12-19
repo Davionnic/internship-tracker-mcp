@@ -84,6 +84,13 @@ class FakeTracker:
             row.update(json.loads(request.content))
             row["updated_at"] = "2026-12-19 09:00:00"
             return httpx.Response(200, json=row)
+        if request.method == "DELETE" and parts[0] == "applications" and len(parts) == 2 and parts[1].isdigit():
+            app_id = int(parts[1])
+            if not any(a["id"] == app_id for a in self.applications):
+                return httpx.Response(404, json={"detail": "Application not found"})
+            self.applications = [a for a in self.applications if a["id"] != app_id]
+            self.contacts.pop(app_id, None)
+            return httpx.Response(204)
         return httpx.Response(404, json={"detail": "Not Found"})
 
 

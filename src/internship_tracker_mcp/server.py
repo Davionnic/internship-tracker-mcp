@@ -195,6 +195,38 @@ async def update_application(
     return await _call(get_client().update_application(application_id, changes))
 
 
+@mcp.tool()
+async def delete_application(
+    application_id: ApplicationId,
+    confirm: Annotated[
+        bool,
+        Field(
+            description=(
+                "Must be true to delete. Without it the tool only shows which application "
+                "would be deleted."
+            )
+        ),
+    ] = False,
+) -> dict[str, Any]:
+    """Delete an application and its recruiter contacts. Cannot be undone; requires confirm=true."""
+    client = get_client()
+    application = await _call(client.get_application(application_id))
+    label = f"{application['company']} - {application['role']} (id {application_id})"
+    if not confirm:
+        contacts = await _call(client.list_contacts(application_id))
+        return {
+            "deleted": False,
+            "application": application,
+            "contacts_that_would_be_deleted": len(contacts),
+            "message": (
+                f"Nothing was deleted. Call delete_application again with confirm=true to "
+                f"permanently delete {label} and its {len(contacts)} contact(s)."
+            ),
+        }
+    await _call(client.delete_application(application_id))
+    return {"deleted": True, "application": application, "message": f"Deleted {label}."}
+
+
 def main() -> None:
     try:
         Settings.from_env()

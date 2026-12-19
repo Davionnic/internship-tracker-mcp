@@ -38,6 +38,7 @@ class FakeTracker:
         self.contacts: dict[int, list[dict]] = {}
         # When set, every write request gets this (status, body) response instead.
         self.reject_writes: tuple[int, dict] | None = None
+        self.due: dict = {"today": "2026-12-19", "days": 7, "overdue": [], "due_soon": []}
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -46,6 +47,9 @@ class FakeTracker:
         if self.reject_writes and request.method != "GET":
             status, body = self.reject_writes
             return httpx.Response(status, json=body)
+        if request.method == "GET" and request.url.path == "/applications/due":
+            self.due_days_requested = int(request.url.params.get("days", 7))
+            return httpx.Response(200, json=self.due)
         if request.method == "GET" and request.url.path == "/applications":
             rows = self.applications
             status = request.url.params.get("status")
@@ -118,3 +122,15 @@ def result_data(result):
         import json
         data = json.loads(result.content[0].text)
     return data
+
+
+def due_item(application_id, company, kind, day, days_left, status="applied"):
+    return {
+        "application_id": application_id,
+        "company": company,
+        "role": "Intern",
+        "status": status,
+        "kind": kind,
+        "date": day,
+        "days_left": days_left,
+    }

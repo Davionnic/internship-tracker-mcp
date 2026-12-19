@@ -227,6 +227,41 @@ async def delete_application(
     return {"deleted": True, "application": application, "message": f"Deleted {label}."}
 
 
+DueKind = Literal["all", "deadline", "follow_up"]
+
+
+@mcp.tool()
+async def upcoming_deadlines_and_follow_ups(
+    days: Annotated[
+        int,
+        Field(ge=0, le=365, description="How many days ahead to look (0 means only today and overdue)"),
+    ] = 7,
+    kind: Annotated[
+        DueKind, Field(description="Only deadlines, only follow-ups, or both")
+    ] = "all",
+    include_overdue: Annotated[
+        bool, Field(description="Also return deadlines and follow-ups whose date has passed")
+    ] = True,
+) -> dict[str, Any]:
+    """List overdue and upcoming application deadlines and follow-up dates for open applications."""
+    due = await _call(get_client().list_due(days))
+
+    def wanted(items: list[dict]) -> list[dict]:
+        return [item for item in items if kind == "all" or item["kind"] == kind]
+
+    overdue = wanted(due["overdue"]) if include_overdue else []
+    due_soon = wanted(due["due_soon"])
+    return {
+        "today": due["today"],
+        "days": due["days"],
+        "kind": kind,
+        "overdue_count": len(overdue),
+        "due_soon_count": len(due_soon),
+        "overdue": overdue,
+        "due_soon": due_soon,
+    }
+
+
 def main() -> None:
     try:
         Settings.from_env()

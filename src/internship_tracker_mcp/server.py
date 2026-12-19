@@ -12,6 +12,7 @@ from pydantic import Field
 from . import __version__
 from .client import TrackerClient, TrackerError
 from .config import ConfigError, Settings
+from .validation import check_date, check_text, check_url
 
 STATUSES = ("applied", "assessment", "interview", "offer", "rejected", "withdrawn")
 Status = Literal["applied", "assessment", "interview", "offer", "rejected", "withdrawn"]
@@ -48,6 +49,14 @@ def set_client(client: TrackerClient | None) -> None:
 async def _call(coro):
     try:
         return await coro
+    except TrackerError as exc:
+        raise ToolError(str(exc)) from exc
+
+
+def _validate(check, *args, **kwargs):
+    """Run an input check from validation.py and report failures as tool errors."""
+    try:
+        return check(*args, **kwargs)
     except TrackerError as exc:
         raise ToolError(str(exc)) from exc
 
@@ -100,6 +109,42 @@ async def get_application(
         application = dict(application)
         application["contacts"] = await _call(client.list_contacts(application_id))
     return application
+
+
+DateText = Annotated[
+    str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$", description="Date in YYYY-MM-DD format")
+]
+RequiredName = Annotated[str, Field(min_length=1, max_length=200)]
+
+
+@mcp.tool()
+async def add_application(
+    company: Annotated[RequiredName, Field(description="Company name")],
+    role: Annotated[RequiredName, Field(description="Role or position applied for")],
+    link: Annotated[str | None, Field(description="URL of the job posting (http or https)")] = None,
+    date_applied: Annotated[DateText | None, Field(description="Date applied, YYYY-MM-DD")] = None,
+    status: Annotated[Status, Field(description="Current status")] = "applied",
+    notes: Annotated[str | None, Field(max_length=2000, description="Free-text notes")] = None,
+    deadline: Annotated[DateText | None, Field(description="Application deadline, YYYY-MM-DD")] = None,
+    follow_up_date: Annotated[
+        DateText | None, Field(description="When to follow up, YYYY-MM-DD")
+    ] = None,
+) -> dict[str, Any]:
+    """Add a new internship application to the tracker and return the stored record."""
+    payload: dict[str, Any] = {
+        "company": _validate(check_text, company, "company", 200, required=True),
+        "role": _validate(check_text, role, "role", 200, required=True),
+        "status": status,
+    }
+    optional = {
+        "link": _validate(check_url, link, "link"),
+        "date_applied": _validate(check_date, date_applied, "date_applied"),
+        "notes": _validate(check_text, notes, "notes", 2000),
+        "deadline": _validate(check_date, deadline, "deadline"),
+        "follow_up_date": _validate(check_date, follow_up_date, "follow_up_date"),
+    }
+    payload.update({k: v for k, v in optional.items() if v is not None})
+    return await _call(get_client().create_application(payload))
 
 
 def main() -> None:

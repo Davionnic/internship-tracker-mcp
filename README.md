@@ -3,7 +3,7 @@
 A [Model Context Protocol](https://modelcontextprotocol.io) server that lets AI
 assistants such as Claude Desktop work with the
 [internship application tracker](https://github.com/Davionnic/internship-application-tracker)
-API: list and search applications, filter them by status, and look up a single application.
+API: list and search applications, filter them by status, and look up a single application, and add new applications.
 
 ## Tools
 
@@ -11,6 +11,7 @@ API: list and search applications, filter them by status, and look up a single a
 | --- | --- |
 | `list_applications` | List applications, optionally filtered by `status` or a search `query` (company, role, notes), sorted by `sort_by` / `order`, and limited with `limit`. Returns `total_matching`, `returned` and `applications`. |
 | `get_application` | Get one application by `application_id`. Set `include_contacts` to also return its recruiter contacts. Reports a not-found error for unknown ids. |
+| `add_application` | Add an application with `company` and `role` (required), plus optional `link`, `date_applied`, `status`, `notes`, `deadline` and `follow_up_date`. Dates are `YYYY-MM-DD`. Returns the stored record. |
 
 ## Configuration
 

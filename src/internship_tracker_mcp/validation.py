@@ -1,0 +1,69 @@
+"""Checks for tool arguments that mirror the tracker API's own field rules.
+
+Checking here means bad input is reported with a clear message before any
+request is sent, instead of as a 422 from the tracker.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import date
+from urllib.parse import urlparse
+
+from .client import TrackerError
+
+DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+class InputError(TrackerError):
+    """A tool argument is invalid. Subclasses TrackerError so tools report it the same way."""
+
+
+def check_text(value: str | None, field: str, max_length: int, *, required: bool = False) -> str | None:
+    """Reject NUL characters, over-long text and (for required fields) blank values."""
+    if value is None:
+        return None
+    if "\x00" in value:
+        raise InputError(f"{field}: NUL characters are not allowed")
+    if required:
+        value = value.strip()
+        if not value:
+            raise InputError(f"{field}: must not be blank")
+    if len(value) > max_length:
+        raise InputError(f"{field}: must be at most {max_length} characters")
+    return value
+
+
+def check_date(value: str | None, field: str) -> str | None:
+    """Accept only ISO dates written as YYYY-MM-DD."""
+    if value is None:
+        return None
+    if not DATE_PATTERN.match(value):
+        raise InputError(f"{field}: must be a date in YYYY-MM-DD format, got {value!r}")
+    try:
+        date.fromisoformat(value)
+    except ValueError as exc:
+        raise InputError(f"{field}: {value!r} is not a real calendar date") from exc
+    return value
+
+
+def check_url(value: str | None, field: str) -> str | None:
+    """Accept only absolute http(s) URLs."""
+    if value is None:
+        return None
+    parsed = urlparse(value)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc or any(c.isspace() for c in value):
+        raise InputError(f"{field}: must be an http(s) URL, got {value!r}")
+    if len(value) > 2083:
+        raise InputError(f"{field}: URL is too long")
+    return value
+
+
+def check_email(value: str | None, field: str = "email") -> str | None:
+    if value is None:
+        return None
+    check_text(value, field, 320)
+    if not EMAIL_PATTERN.match(value):
+        raise InputError(f"{field}: must be an email address, got {value!r}")
+    return value

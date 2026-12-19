@@ -66,6 +66,9 @@ class TrackerClient:
     async def list_contacts(self, application_id: int) -> list[dict]:
         return await self.request("GET", f"/applications/{application_id}/contacts")
 
+    async def create_application(self, payload: dict[str, Any]) -> dict:
+        return await self.request("POST", "/applications", json=payload)
+
     async def list_applications(self, params: dict[str, Any] | None = None) -> list[dict]:
         return await self.request("GET", "/applications", params=params or {})
 

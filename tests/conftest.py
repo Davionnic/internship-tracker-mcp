@@ -1,3 +1,5 @@
+import json
+
 import httpx
 import pytest
 
@@ -34,11 +36,16 @@ class FakeTracker:
         self.requests: list[httpx.Request] = []
         self.down = False
         self.contacts: dict[int, list[dict]] = {}
+        # When set, every write request gets this (status, body) response instead.
+        self.reject_writes: tuple[int, dict] | None = None
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
         if self.down:
             raise httpx.ConnectError("connection refused", request=request)
+        if self.reject_writes and request.method != "GET":
+            status, body = self.reject_writes
+            return httpx.Response(status, json=body)
         if request.method == "GET" and request.url.path == "/applications":
             rows = self.applications
             status = request.url.params.get("status")
@@ -53,6 +60,13 @@ class FakeTracker:
                     or q in (a["notes"] or "").lower()
                 ]
             return httpx.Response(200, json=rows)
+        if request.method == "POST" and request.url.path == "/applications":
+            body = json.loads(request.content)
+            new_id = max((a["id"] for a in self.applications), default=0) + 1
+            row = make_app(new_id, body.pop("company"), body.pop("role"), body.pop("status", "applied"))
+            row.update(body)
+            self.applications.append(row)
+            return httpx.Response(201, json=row)
         parts = request.url.path.strip("/").split("/")
         if request.method == "GET" and parts[0] == "applications" and len(parts) >= 2 and parts[1].isdigit():
             app_id = int(parts[1])

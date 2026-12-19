@@ -87,6 +87,8 @@ async def list_applications(
         params["status"] = status
     if query is not None and query.strip():
         params["q"] = query.strip()
+    if query is not None:
+        _validate(check_text, query, "query", 200)
     applications = await _call(get_client().list_applications(params))
     total = len(applications)
     if limit is not None:
@@ -94,7 +96,9 @@ async def list_applications(
     return {"total_matching": total, "returned": len(applications), "applications": applications}
 
 
-ApplicationId = Annotated[int, Field(ge=1, description="Id of the application")]
+# The tracker stores ids as SQLite 64-bit integers and rejects anything larger.
+MAX_ID = 2**63 - 1
+ApplicationId = Annotated[int, Field(ge=1, le=MAX_ID, description="Id of the application")]
 
 
 @mcp.tool()
@@ -300,7 +304,7 @@ async def application_stats() -> dict[str, Any]:
         "reminders_due_next_7_days": len(due["due_soon"]),
     }
 
-ContactId = Annotated[int, Field(ge=1, description="Id of the recruiter contact")]
+ContactId = Annotated[int, Field(ge=1, le=MAX_ID, description="Id of the recruiter contact")]
 ClearableContactField = Literal["email", "phone", "linkedin", "notes"]
 
 

@@ -1,0 +1,87 @@
+"""Input validation shared by the tools: id bounds, NUL characters and field checks."""
+
+import pytest
+from mcp.server.mcpserver.exceptions import ToolError
+
+from conftest import call
+from internship_tracker_mcp.validation import (
+    InputError,
+    check_date,
+    check_email,
+    check_text,
+    check_url,
+)
+
+TOO_LARGE_ID = 2**63
+
+
+@pytest.mark.parametrize(
+    ("tool", "args"),
+    [
+        ("get_application", {"application_id": TOO_LARGE_ID}),
+        ("update_application", {"application_id": TOO_LARGE_ID, "status": "offer"}),
+        ("delete_application", {"application_id": TOO_LARGE_ID, "confirm": True}),
+        ("list_contacts", {"application_id": TOO_LARGE_ID}),
+        ("add_contact", {"application_id": TOO_LARGE_ID, "name": "Jane"}),
+        ("update_contact", {"contact_id": TOO_LARGE_ID, "name": "Jane"}),
+        ("delete_contact", {"contact_id": TOO_LARGE_ID, "confirm": True}),
+    ],
+)
+async def test_ids_larger_than_the_tracker_accepts_are_rejected(client, tracker, tool, args):
+    with pytest.raises(ToolError):
+        await call(tool, **args)
+    assert tracker.requests == []
+
+
+async def test_largest_valid_id_is_still_sent_to_the_tracker(client, tracker):
+    with pytest.raises(ToolError, match="Application not found"):
+        await call("get_application", application_id=TOO_LARGE_ID - 1)
+    assert len(tracker.requests) == 1
+
+
+async def test_search_query_with_nul_is_rejected_before_calling_the_tracker(client, tracker):
+    with pytest.raises(ToolError, match="query: NUL"):
+        await call("list_applications", query="acme\x00")
+    assert tracker.requests == []
+
+
+@pytest.mark.parametrize("value", ["2026-12-19", "2024-02-29", None])
+def test_check_date_accepts_iso_dates(value):
+    assert check_date(value, "deadline") == value
+
+
+@pytest.mark.parametrize("value", ["2026-12-19T00:00:00", "19-12-2026", "1734566400", "2026-1-1"])
+def test_check_date_rejects_other_formats(value):
+    with pytest.raises(InputError, match="YYYY-MM-DD"):
+        check_date(value, "deadline")
+
+
+@pytest.mark.parametrize("value", ["https://example.com/job", "http://example.com", None])
+def test_check_url_accepts_http_urls(value):
+    assert check_url(value, "link") == value
+
+
+@pytest.mark.parametrize("value", ["example.com", "ftp://example.com", "https://", "https://a b.com"])
+def test_check_url_rejects_other_values(value):
+    with pytest.raises(InputError, match="http"):
+        check_url(value, "link")
+
+
+def test_check_text_strips_required_values_and_limits_length():
+    assert check_text("  Acme ", "company", 200, required=True) == "Acme"
+    assert check_text("  spaced notes  ", "notes", 2000) == "  spaced notes  "
+    with pytest.raises(InputError, match="at most 5"):
+        check_text("too long", "phone", 5)
+    with pytest.raises(InputError, match="must not be blank"):
+        check_text(" \n ", "role", 200, required=True)
+
+
+@pytest.mark.parametrize("value", ["jane@example.com", "a.b@c.d.example", None])
+def test_check_email_accepts_addresses(value):
+    assert check_email(value) == value
+
+
+@pytest.mark.parametrize("value", ["jane", "jane@", "@example.com", "jane@example", "a b@example.com"])
+def test_check_email_rejects_invalid_addresses(value):
+    with pytest.raises(InputError, match="email"):
+        check_email(value)

@@ -48,52 +48,101 @@ class TrackerClient:
                 f"{type(exc).__name__}."
             ) from exc
 
+        if 300 <= response.status_code < 400:
+            raise TrackerError(
+                f"The tracker redirected the request (HTTP {response.status_code}). "
+                "Check that TRACKER_BASE_URL points at the tracker API and not at a login page."
+            )
         if response.status_code >= 400:
             raise TrackerError(_describe_error(response))
-        if response.status_code == 204 or not response.content:
+        if response.status_code == 204:
             return None
+        if not response.content:
+            raise TrackerError(
+                f"The tracker returned an empty response (HTTP {response.status_code}). "
+                "Check that TRACKER_BASE_URL points at the tracker API."
+            )
         try:
-            return response.json()
+            data = response.json()
         except ValueError as exc:
             raise TrackerError(
                 f"The tracker returned a non-JSON response (HTTP {response.status_code}). "
                 "Check that TRACKER_BASE_URL points at the tracker API."
             ) from exc
+        if data is None:
+            raise TrackerError(
+                f"The tracker returned an empty JSON response (HTTP {response.status_code}). "
+                "Check that TRACKER_BASE_URL points at the tracker API."
+            )
+        return data
+
+    async def _object(
+        self, method: str, path: str, keys: tuple[str, ...] = (), **kwargs: Any
+    ) -> dict:
+        data = await self.request(method, path, **kwargs)
+        if not isinstance(data, dict):
+            raise TrackerError(_unexpected_shape(path, "an object", data))
+        missing = [key for key in keys if key not in data]
+        if missing:
+            raise TrackerError(
+                f"The tracker returned unexpected JSON for {path}: missing {', '.join(missing)}. "
+                "Check that TRACKER_BASE_URL points at the tracker API."
+            )
+        return data
+
+    async def _list(self, method: str, path: str, **kwargs: Any) -> list[dict]:
+        data = await self.request(method, path, **kwargs)
+        if not isinstance(data, list) or not all(isinstance(item, dict) for item in data):
+            raise TrackerError(_unexpected_shape(path, "a list of records", data))
+        return data
 
     async def get_application(self, application_id: int) -> dict:
-        return await self.request("GET", f"/applications/{application_id}")
+        return await self._object(
+            "GET", f"/applications/{application_id}", keys=("id", "company", "role")
+        )
 
     async def list_contacts(self, application_id: int) -> list[dict]:
-        return await self.request("GET", f"/applications/{application_id}/contacts")
+        return await self._list("GET", f"/applications/{application_id}/contacts")
 
     async def create_application(self, payload: dict[str, Any]) -> dict:
-        return await self.request("POST", "/applications", json=payload)
+        return await self._object("POST", "/applications", keys=("id",), json=payload)
 
     async def update_application(self, application_id: int, changes: dict[str, Any]) -> dict:
-        return await self.request("PATCH", f"/applications/{application_id}", json=changes)
+        return await self._object(
+            "PATCH", f"/applications/{application_id}", keys=("id",), json=changes
+        )
 
     async def delete_application(self, application_id: int) -> None:
         await self.request("DELETE", f"/applications/{application_id}")
 
     async def list_due(self, days: int) -> dict:
-        return await self.request("GET", "/applications/due", params={"days": days})
+        return await self._object(
+            "GET", "/applications/due", keys=("overdue", "due_soon"), params={"days": days}
+        )
 
     async def create_contact(self, application_id: int, payload: dict[str, Any]) -> dict:
-        return await self.request(
-            "POST", f"/applications/{application_id}/contacts", json=payload
+        return await self._object(
+            "POST", f"/applications/{application_id}/contacts", keys=("id",), json=payload
         )
 
     async def get_contact(self, contact_id: int) -> dict:
-        return await self.request("GET", f"/contacts/{contact_id}")
+        return await self._object("GET", f"/contacts/{contact_id}", keys=("name",))
 
     async def update_contact(self, contact_id: int, changes: dict[str, Any]) -> dict:
-        return await self.request("PATCH", f"/contacts/{contact_id}", json=changes)
+        return await self._object("PATCH", f"/contacts/{contact_id}", keys=("id",), json=changes)
 
     async def delete_contact(self, contact_id: int) -> None:
         await self.request("DELETE", f"/contacts/{contact_id}")
 
     async def list_applications(self, params: dict[str, Any] | None = None) -> list[dict]:
-        return await self.request("GET", "/applications", params=params or {})
+        return await self._list("GET", "/applications", params=params or {})
+
+
+def _unexpected_shape(path: str, expected: str, data: Any) -> str:
+    return (
+        f"The tracker returned unexpected JSON for {path}: expected {expected}, "
+        f"got {type(data).__name__}. Check that TRACKER_BASE_URL points at the tracker API."
+    )
 
 
 def _describe_error(response: httpx.Response) -> str:

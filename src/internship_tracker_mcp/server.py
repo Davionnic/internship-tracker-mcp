@@ -251,6 +251,7 @@ async def upcoming_deadlines_and_follow_ups(
 ) -> dict[str, Any]:
     """List overdue and upcoming application deadlines and follow-up dates for open applications."""
     due = await _call(get_client().list_due(days))
+    _check_due_lists(due)
 
     def wanted(items: list[dict]) -> list[dict]:
         return [item for item in items if kind == "all" or item["kind"] == kind]
@@ -268,6 +269,16 @@ async def upcoming_deadlines_and_follow_ups(
     }
 
 
+def _check_due_lists(due: dict[str, Any]) -> None:
+    """The due endpoint returns overdue and due_soon as lists; anything else is not the tracker."""
+    for key in ("overdue", "due_soon"):
+        if not isinstance(due[key], list) or not all(isinstance(item, dict) for item in due[key]):
+            raise ToolError(
+                f"The tracker returned unexpected JSON for /applications/due: {key} is not a list of records. "
+                "Check that TRACKER_BASE_URL points at the tracker API."
+            )
+
+
 def _rate(part: int, whole: int) -> float | None:
     return round(part / whole, 3) if whole else None
 
@@ -277,7 +288,13 @@ async def application_stats() -> dict[str, Any]:
     """Summarize the applications: totals per status, response and offer rates, and reminders due."""
     client = get_client()
     applications = await _call(client.list_applications())
+    if not all("status" in a and "date_applied" in a for a in applications):
+        raise ToolError(
+            "The tracker returned unexpected JSON for /applications: records are missing status "
+            "or date_applied. Check that TRACKER_BASE_URL points at the tracker API."
+        )
     due = await _call(client.list_due(7))
+    _check_due_lists(due)
 
     by_status = dict.fromkeys(STATUSES, 0)
     for application in applications:

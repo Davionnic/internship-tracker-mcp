@@ -15,6 +15,8 @@ from .config import ConfigError, Settings
 from .validation import check_date, check_text, check_url
 
 STATUSES = ("applied", "assessment", "interview", "offer", "rejected", "withdrawn")
+# Same as CLOSED_STATUSES in the tracker: these no longer need reminders.
+CLOSED_STATUSES = frozenset({"offer", "rejected", "withdrawn"})
 Status = Literal["applied", "assessment", "interview", "offer", "rejected", "withdrawn"]
 SortField = Literal[
     "id", "company", "role", "status", "date_applied", "deadline", "follow_up_date", "updated_at"
@@ -259,6 +261,43 @@ async def upcoming_deadlines_and_follow_ups(
         "due_soon_count": len(due_soon),
         "overdue": overdue,
         "due_soon": due_soon,
+    }
+
+
+def _rate(part: int, whole: int) -> float | None:
+    return round(part / whole, 3) if whole else None
+
+
+@mcp.tool()
+async def application_stats() -> dict[str, Any]:
+    """Summarize the applications: totals per status, response and offer rates, and reminders due."""
+    client = get_client()
+    applications = await _call(client.list_applications())
+    due = await _call(client.list_due(7))
+
+    by_status = dict.fromkeys(STATUSES, 0)
+    for application in applications:
+        by_status[application["status"]] = by_status.get(application["status"], 0) + 1
+
+    total = len(applications)
+    withdrawn = by_status["withdrawn"]
+    # An application counts as answered once it moved past "applied".
+    answered = total - by_status["applied"] - withdrawn
+    offers = by_status["offer"]
+    closed = sum(by_status[s] for s in CLOSED_STATUSES)
+    dates = sorted(a["date_applied"] for a in applications if a["date_applied"])
+
+    return {
+        "total": total,
+        "by_status": by_status,
+        "open": total - closed,
+        "closed": closed,
+        "response_rate": _rate(answered, total - withdrawn),
+        "offer_rate": _rate(offers, total - withdrawn),
+        "first_date_applied": dates[0] if dates else None,
+        "last_date_applied": dates[-1] if dates else None,
+        "overdue_reminders": len(due["overdue"]),
+        "reminders_due_next_7_days": len(due["due_soon"]),
     }
 
 

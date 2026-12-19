@@ -1,0 +1,49 @@
+"""Server settings, read from environment variables."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from urllib.parse import urlparse
+
+DEFAULT_BASE_URL = "http://127.0.0.1:8000"
+DEFAULT_TIMEOUT_SECONDS = 10.0
+
+
+class ConfigError(ValueError):
+    """Raised when an environment variable has an invalid value."""
+
+
+@dataclass(frozen=True)
+class Settings:
+    base_url: str = DEFAULT_BASE_URL
+    api_key: str | None = None
+    timeout: float = DEFAULT_TIMEOUT_SECONDS
+
+    @classmethod
+    def from_env(cls, env: dict[str, str] | None = None) -> "Settings":
+        env = os.environ if env is None else env
+
+        base_url = env.get("TRACKER_BASE_URL", "").strip() or DEFAULT_BASE_URL
+        parsed = urlparse(base_url)
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            raise ConfigError(
+                f"TRACKER_BASE_URL must be an http(s) URL, got {base_url!r}"
+            )
+        base_url = base_url.rstrip("/")
+
+        api_key = env.get("TRACKER_API_KEY", "").strip() or None
+
+        raw_timeout = env.get("TRACKER_TIMEOUT", "").strip()
+        timeout = DEFAULT_TIMEOUT_SECONDS
+        if raw_timeout:
+            try:
+                timeout = float(raw_timeout)
+            except ValueError as exc:
+                raise ConfigError(
+                    f"TRACKER_TIMEOUT must be a number of seconds, got {raw_timeout!r}"
+                ) from exc
+            if timeout <= 0:
+                raise ConfigError("TRACKER_TIMEOUT must be greater than 0")
+
+        return cls(base_url=base_url, api_key=api_key, timeout=timeout)

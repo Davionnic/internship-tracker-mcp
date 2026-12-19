@@ -1,0 +1,81 @@
+import httpx
+import pytest
+
+from internship_tracker_mcp import server
+from internship_tracker_mcp.client import TrackerClient
+from internship_tracker_mcp.config import Settings
+
+BASE_URL = "http://tracker.test"
+
+
+def make_app(id, company="Acme", role="Backend Intern", status="applied", **extra):
+    row = {
+        "id": id,
+        "company": company,
+        "role": role,
+        "link": None,
+        "date_applied": None,
+        "status": status,
+        "notes": None,
+        "deadline": None,
+        "follow_up_date": None,
+        "created_at": "2026-12-01 08:00:00",
+        "updated_at": "2026-12-01 08:00:00",
+    }
+    row.update(extra)
+    return row
+
+
+class FakeTracker:
+    """In-memory stand-in for the tracker API, served through httpx.MockTransport."""
+
+    def __init__(self, applications=None):
+        self.applications = list(applications or [])
+        self.requests: list[httpx.Request] = []
+        self.down = False
+
+    def handler(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        if self.down:
+            raise httpx.ConnectError("connection refused", request=request)
+        if request.method == "GET" and request.url.path == "/applications":
+            rows = self.applications
+            status = request.url.params.get("status")
+            if status:
+                rows = [a for a in rows if a["status"] == status]
+            q = request.url.params.get("q")
+            if q:
+                q = q.lower()
+                rows = [
+                    a for a in rows
+                    if q in a["company"].lower() or q in a["role"].lower()
+                    or q in (a["notes"] or "").lower()
+                ]
+            return httpx.Response(200, json=rows)
+        return httpx.Response(404, json={"detail": "Not Found"})
+
+
+@pytest.fixture()
+def tracker():
+    return FakeTracker([make_app(1), make_app(2, "Globex", "Data Intern", "interview")])
+
+
+@pytest.fixture()
+def client(tracker):
+    c = TrackerClient(Settings(base_url=BASE_URL), transport=httpx.MockTransport(tracker.handler))
+    server.set_client(c)
+    yield c
+    server.set_client(None)
+
+
+async def call(name, **args):
+    return await server.mcp.call_tool(name, args)
+
+
+def result_data(result):
+    """Return the structured result of a tool call as a dict."""
+    data = result.structured_content
+    if data is None:
+        import json
+        data = json.loads(result.content[0].text)
+    return data

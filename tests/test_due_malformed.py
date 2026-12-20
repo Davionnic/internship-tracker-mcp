@@ -31,3 +31,21 @@ async def test_due_rejects_missing_or_malformed_fields(payload):
             await call("upcoming_deadlines_and_follow_ups")
     finally:
         server.set_client(None)
+
+
+async def test_due_kind_filter_rejects_items_missing_kind():
+    def handler(request):
+        return httpx.Response(
+            200,
+            json={"today": "2026-12-20", "days": 7, "overdue": [{"application_id": 1}], "due_soon": []},
+        )
+
+    client = TrackerClient(
+        Settings(base_url=BASE_URL, timeout=2.5), transport=httpx.MockTransport(handler)
+    )
+    server.set_client(client)
+    try:
+        with pytest.raises(ToolError, match="missing kind"):
+            await call("upcoming_deadlines_and_follow_ups", kind="deadline")
+    finally:
+        server.set_client(None)

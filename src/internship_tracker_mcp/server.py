@@ -254,6 +254,11 @@ async def upcoming_deadlines_and_follow_ups(
     _check_due_lists(due)
 
     def wanted(items: list[dict]) -> list[dict]:
+        if kind != "all" and not all("kind" in item for item in items):
+            raise ToolError(
+                "The tracker returned unexpected JSON for /applications/due: items are missing kind. "
+                "Check that TRACKER_BASE_URL points at the tracker API."
+            )
         return [item for item in items if kind == "all" or item["kind"] == kind]
 
     overdue = wanted(due["overdue"]) if include_overdue else []

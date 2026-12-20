@@ -85,3 +85,18 @@ def test_check_email_accepts_addresses(value):
 def test_check_email_rejects_invalid_addresses(value):
     with pytest.raises(InputError, match="email"):
         check_email(value)
+
+
+@pytest.mark.parametrize("bad_timeout", ["nan", "inf", "-inf", "0", "-5"])
+def test_settings_rejects_non_finite_or_non_positive_timeout(bad_timeout):
+    from internship_tracker_mcp.config import ConfigError, Settings
+
+    with pytest.raises(ConfigError, match="TRACKER_TIMEOUT"):
+        Settings.from_env({"TRACKER_TIMEOUT": bad_timeout})
+
+
+def test_settings_rejects_base_url_with_internal_whitespace():
+    from internship_tracker_mcp.config import ConfigError, Settings
+
+    with pytest.raises(ConfigError, match="TRACKER_BASE_URL"):
+        Settings.from_env({"TRACKER_BASE_URL": "http://127.0.0.1:8000 /api"})

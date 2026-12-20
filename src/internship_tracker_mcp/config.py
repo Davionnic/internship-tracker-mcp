@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import os
 from dataclasses import dataclass
 from urllib.parse import urlparse
@@ -26,7 +27,7 @@ class Settings:
 
         base_url = env.get("TRACKER_BASE_URL", "").strip() or DEFAULT_BASE_URL
         parsed = urlparse(base_url)
-        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        if parsed.scheme not in ("http", "https") or not parsed.netloc or any(c.isspace() for c in base_url):
             raise ConfigError(
                 f"TRACKER_BASE_URL must be an http(s) URL, got {base_url!r}"
             )
@@ -43,7 +44,7 @@ class Settings:
                 raise ConfigError(
                     f"TRACKER_TIMEOUT must be a number of seconds, got {raw_timeout!r}"
                 ) from exc
-            if timeout <= 0:
-                raise ConfigError("TRACKER_TIMEOUT must be greater than 0")
+            if not math.isfinite(timeout) or timeout <= 0:
+                raise ConfigError("TRACKER_TIMEOUT must be a finite number greater than 0")
 
         return cls(base_url=base_url, api_key=api_key, timeout=timeout)

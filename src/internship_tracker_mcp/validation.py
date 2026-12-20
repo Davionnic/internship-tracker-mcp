@@ -12,8 +12,8 @@ from urllib.parse import urlparse
 
 from .client import TrackerError
 
-DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}\Z")
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+\Z")
 
 
 class InputError(TrackerError):

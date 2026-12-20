@@ -50,7 +50,7 @@ def test_check_date_accepts_iso_dates(value):
     assert check_date(value, "deadline") == value
 
 
-@pytest.mark.parametrize("value", ["2026-12-19T00:00:00", "19-12-2026", "1734566400", "2026-1-1"])
+@pytest.mark.parametrize("value", ["2026-12-19T00:00:00", "19-12-2026", "1734566400", "2026-1-1", "2026-12-19\n"])
 def test_check_date_rejects_other_formats(value):
     with pytest.raises(InputError, match="YYYY-MM-DD"):
         check_date(value, "deadline")
@@ -81,7 +81,10 @@ def test_check_email_accepts_addresses(value):
     assert check_email(value) == value
 
 
-@pytest.mark.parametrize("value", ["jane", "jane@", "@example.com", "jane@example", "a b@example.com"])
+@pytest.mark.parametrize(
+    "value",
+    ["jane", "jane@", "@example.com", "jane@example", "a b@example.com", "jane@example.com\n"],
+)
 def test_check_email_rejects_invalid_addresses(value):
     with pytest.raises(InputError, match="email"):
         check_email(value)

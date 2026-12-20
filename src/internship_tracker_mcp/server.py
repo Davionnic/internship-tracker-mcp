@@ -270,7 +270,13 @@ async def upcoming_deadlines_and_follow_ups(
 
 
 def _check_due_lists(due: dict[str, Any]) -> None:
-    """The due endpoint returns overdue and due_soon as lists; anything else is not the tracker."""
+    """The due endpoint returns today, days, overdue and due_soon; anything else is not the tracker."""
+    for key in ("today", "days"):
+        if key not in due:
+            raise ToolError(
+                f"The tracker returned unexpected JSON for /applications/due: missing {key}. "
+                "Check that TRACKER_BASE_URL points at the tracker API."
+            )
     for key in ("overdue", "due_soon"):
         if not isinstance(due[key], list) or not all(isinstance(item, dict) for item in due[key]):
             raise ToolError(

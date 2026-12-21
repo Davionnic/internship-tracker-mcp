@@ -52,8 +52,14 @@ def check_url(value: str | None, field: str) -> str | None:
     """Accept only absolute http(s) URLs."""
     if value is None:
         return None
+    if "\x00" in value:
+        raise InputError(f"{field}: NUL characters are not allowed")
     parsed = urlparse(value)
-    if parsed.scheme not in ("http", "https") or not parsed.netloc or any(c.isspace() for c in value):
+    if (
+        parsed.scheme not in ("http", "https")
+        or not parsed.hostname
+        or any(c.isspace() for c in value)
+    ):
         raise InputError(f"{field}: must be an http(s) URL, got {value!r}")
     if len(value) > 2083:
         raise InputError(f"{field}: URL is too long")

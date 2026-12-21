@@ -27,7 +27,11 @@ class Settings:
 
         base_url = env.get("TRACKER_BASE_URL", "").strip() or DEFAULT_BASE_URL
         parsed = urlparse(base_url)
-        if parsed.scheme not in ("http", "https") or not parsed.netloc or any(c.isspace() for c in base_url):
+        if (
+            parsed.scheme not in ("http", "https")
+            or not parsed.hostname
+            or any(c.isspace() for c in base_url)
+        ):
             raise ConfigError(
                 f"TRACKER_BASE_URL must be an http(s) URL, got {base_url!r}"
             )

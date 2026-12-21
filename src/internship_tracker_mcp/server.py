@@ -309,7 +309,17 @@ async def application_stats() -> dict[str, Any]:
 
     by_status = dict.fromkeys(STATUSES, 0)
     for application in applications:
-        by_status[application["status"]] = by_status.get(application["status"], 0) + 1
+        status = application["status"]
+        if not isinstance(status, str) or status not in STATUSES:
+            raise ToolError(
+                f"The tracker returned an unexpected status value {status!r} for /applications."
+            )
+        applied = application["date_applied"]
+        if applied is not None and not isinstance(applied, str):
+            raise ToolError(
+                f"The tracker returned an unexpected date_applied value {applied!r} for /applications."
+            )
+        by_status[status] += 1
 
     total = len(applications)
     withdrawn = by_status["withdrawn"]

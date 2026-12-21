@@ -159,8 +159,16 @@ def _describe_error(response: httpx.Response) -> str:
     if response.status_code == 422 and isinstance(detail, list):
         problems = []
         for err in detail:
-            loc = ".".join(str(p) for p in err.get("loc", []) if p not in ("body", "query"))
-            msg = err.get("msg", "invalid value")
+            if not isinstance(err, dict):
+                problems.append(str(err))
+                continue
+            raw_loc = err.get("loc")
+            loc = (
+                ".".join(str(p) for p in raw_loc if p not in ("body", "query"))
+                if isinstance(raw_loc, list)
+                else ""
+            )
+            msg = str(err.get("msg", "invalid value"))
             problems.append(f"{loc}: {msg}" if loc else msg)
         return "The tracker rejected the request: " + "; ".join(problems)
     if isinstance(detail, str):

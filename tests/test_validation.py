@@ -61,7 +61,18 @@ def test_check_url_accepts_http_urls(value):
     assert check_url(value, "link") == value
 
 
-@pytest.mark.parametrize("value", ["example.com", "ftp://example.com", "https://", "https://a b.com"])
+@pytest.mark.parametrize(
+    "value",
+    [
+        "example.com",
+        "ftp://example.com",
+        "https://",
+        "https://a b.com",
+        "http://[::1",
+        "http://127.0.0.1:abc",
+        "http://127.0.0.1:99999",
+    ],
+)
 def test_check_url_rejects_other_values(value):
     with pytest.raises(InputError, match="http"):
         check_url(value, "link")
@@ -103,3 +114,21 @@ def test_settings_rejects_base_url_with_internal_whitespace():
 
     with pytest.raises(ConfigError, match="TRACKER_BASE_URL"):
         Settings.from_env({"TRACKER_BASE_URL": "http://127.0.0.1:8000 /api"})
+
+
+@pytest.mark.parametrize(
+    "bad_url",
+    [
+        "http://[::1",
+        "http://127.0.0.1:abc",
+        "http://127.0.0.1:99999",
+        "http://127.0.0.1:8000\x00/api",
+        "http://127.0.0.1:8000?a=1",
+        "http://127.0.0.1:8000#frag",
+    ],
+)
+def test_settings_rejects_malformed_base_url(bad_url):
+    from internship_tracker_mcp.config import ConfigError, Settings
+
+    with pytest.raises(ConfigError, match="TRACKER_BASE_URL"):
+        Settings.from_env({"TRACKER_BASE_URL": bad_url})

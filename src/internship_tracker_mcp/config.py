@@ -26,10 +26,21 @@ class Settings:
         env = os.environ if env is None else env
 
         base_url = env.get("TRACKER_BASE_URL", "").strip() or DEFAULT_BASE_URL
-        parsed = urlparse(base_url)
+        if "\x00" in base_url:
+            raise ConfigError(f"TRACKER_BASE_URL must not contain NUL bytes, got {base_url!r}")
+        try:
+            parsed = urlparse(base_url)
+            port = parsed.port
+        except ValueError as exc:
+            raise ConfigError(
+                f"TRACKER_BASE_URL must be an http(s) URL, got {base_url!r}"
+            ) from exc
         if (
             parsed.scheme not in ("http", "https")
             or not parsed.hostname
+            or parsed.query
+            or parsed.fragment
+            or (port is not None and not (1 <= port <= 65535))
             or any(c.isspace() for c in base_url)
         ):
             raise ConfigError(

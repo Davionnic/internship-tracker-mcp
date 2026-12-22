@@ -54,10 +54,15 @@ def check_url(value: str | None, field: str) -> str | None:
         return None
     if "\x00" in value:
         raise InputError(f"{field}: NUL characters are not allowed")
-    parsed = urlparse(value)
+    try:
+        parsed = urlparse(value)
+        port = parsed.port
+    except ValueError as exc:
+        raise InputError(f"{field}: must be an http(s) URL, got {value!r}") from exc
     if (
         parsed.scheme not in ("http", "https")
         or not parsed.hostname
+        or (port is not None and not (1 <= port <= 65535))
         or any(c.isspace() for c in value)
     ):
         raise InputError(f"{field}: must be an http(s) URL, got {value!r}")

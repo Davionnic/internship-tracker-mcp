@@ -155,7 +155,7 @@ def _describe_error(response: httpx.Response) -> str:
         pass
 
     if response.status_code == 404:
-        return str(detail) if isinstance(detail, str) else "Not found in the tracker."
+        return detail.strip() if isinstance(detail, str) and detail.strip() else "Not found in the tracker."
     if response.status_code == 422 and isinstance(detail, list):
         problems = []
         for err in detail:
@@ -170,7 +170,9 @@ def _describe_error(response: httpx.Response) -> str:
             )
             msg = str(err.get("msg", "invalid value"))
             problems.append(f"{loc}: {msg}" if loc else msg)
+        if not problems:
+            return "The tracker rejected the request."
         return "The tracker rejected the request: " + "; ".join(problems)
-    if isinstance(detail, str):
-        return f"The tracker returned HTTP {response.status_code}: {detail}"
+    if isinstance(detail, str) and detail.strip():
+        return f"The tracker returned HTTP {response.status_code}: {detail.strip()}"
     return f"The tracker returned HTTP {response.status_code}."

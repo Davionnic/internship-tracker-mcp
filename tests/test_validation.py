@@ -94,7 +94,17 @@ def test_check_email_accepts_addresses(value):
 
 @pytest.mark.parametrize(
     "value",
-    ["jane", "jane@", "@example.com", "jane@example", "a b@example.com", "jane@example.com\n"],
+    [
+        "jane",
+        "jane@",
+        "@example.com",
+        "jane@example",
+        "a b@example.com",
+        "jane@example.com\n",
+        "jane@.example.com",
+        "jane@example.com.",
+        "jane@example..com",
+    ],
 )
 def test_check_email_rejects_invalid_addresses(value):
     with pytest.raises(InputError, match="email"):

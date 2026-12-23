@@ -77,7 +77,19 @@ def check_email(value: str | None, field: str = "email") -> str | None:
     check_text(value, field, 320)
     if not EMAIL_PATTERN.match(value):
         raise InputError(f"{field}: must be an email address, got {value!r}")
-    _, _, domain = value.partition("@")
-    if not domain or domain.startswith(".") or domain.endswith(".") or ".." in domain:
-        raise InputError(f"{field}: email domain must not have empty labels or consecutive dots")
+    local, _, domain = value.partition("@")
+    if not local or local.startswith(".") or local.endswith(".") or ".." in local:
+        raise InputError(
+            f"{field}: email local part must not start/end with a dot or have consecutive dots"
+        )
+    if (
+        not domain
+        or domain.startswith(".")
+        or domain.endswith(".")
+        or ".." in domain
+        or any(label.startswith("-") or label.endswith("-") for label in domain.split("."))
+    ):
+        raise InputError(
+            f"{field}: email domain must not have empty labels, consecutive dots, or leading/trailing hyphens"
+        )
     return value

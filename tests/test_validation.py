@@ -104,6 +104,12 @@ def test_check_email_accepts_addresses(value):
         "jane@.example.com",
         "jane@example.com.",
         "jane@example..com",
+        ".jane@example.com",
+        "jane.@example.com",
+        "ja..ne@example.com",
+        "jane@-example.com",
+        "jane@example-.com",
+        "jane@sub.-example.com",
     ],
 )
 def test_check_email_rejects_invalid_addresses(value):

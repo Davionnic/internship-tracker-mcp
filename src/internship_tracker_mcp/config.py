@@ -51,6 +51,10 @@ class Settings:
         base_url = base_url.rstrip("/")
 
         api_key = env.get("TRACKER_API_KEY", "").strip() or None
+        if api_key is not None and any(
+            c.isspace() or ord(c) < 0x20 or ord(c) == 0x7F for c in api_key
+        ):
+            raise ConfigError("TRACKER_API_KEY must not contain whitespace or control characters")
 
         raw_timeout = env.get("TRACKER_TIMEOUT", "").strip()
         timeout = DEFAULT_TIMEOUT_SECONDS

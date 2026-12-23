@@ -152,3 +152,14 @@ def test_settings_rejects_malformed_base_url(bad_url):
 
     with pytest.raises(ConfigError, match="TRACKER_BASE_URL"):
         Settings.from_env({"TRACKER_BASE_URL": bad_url})
+
+
+@pytest.mark.parametrize(
+    "bad_key",
+    ["tok\r\nX-Evil: 1", "tok\ntok", "tok\x00abc", "tok\x7f", "tok space"],
+)
+def test_settings_rejects_control_chars_or_whitespace_in_api_key(bad_key):
+    from internship_tracker_mcp.config import ConfigError, Settings
+
+    with pytest.raises(ConfigError, match="TRACKER_API_KEY"):
+        Settings.from_env({"TRACKER_API_KEY": bad_key})

@@ -140,7 +140,11 @@ def test_settings_rejects_base_url_with_internal_whitespace():
         "http://127.0.0.1:99999",
         "http://127.0.0.1:8000\x00/api",
         "http://127.0.0.1:8000?a=1",
+        "http://127.0.0.1:8000?",
+        "http://127.0.0.1:8000/api?",
         "http://127.0.0.1:8000#frag",
+        "http://127.0.0.1:8000#",
+        "http://user:pass@127.0.0.1:8000",
     ],
 )
 def test_settings_rejects_malformed_base_url(bad_url):

@@ -38,8 +38,10 @@ class Settings:
         if (
             parsed.scheme not in ("http", "https")
             or not parsed.hostname
-            or parsed.query
-            or parsed.fragment
+            or parsed.username is not None
+            or parsed.password is not None
+            or "?" in base_url
+            or "#" in base_url
             or (port is not None and not (1 <= port <= 65535))
             or any(c.isspace() for c in base_url)
         ):

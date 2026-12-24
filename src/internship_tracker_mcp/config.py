@@ -43,7 +43,7 @@ class Settings:
             or "?" in base_url
             or "#" in base_url
             or (port is not None and not (1 <= port <= 65535))
-            or any(c.isspace() for c in base_url)
+            or any(c.isspace() or ord(c) < 0x20 or ord(c) == 0x7F for c in base_url)
         ):
             raise ConfigError(
                 f"TRACKER_BASE_URL must be an http(s) URL, got {base_url!r}"

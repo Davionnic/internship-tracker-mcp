@@ -63,7 +63,7 @@ def check_url(value: str | None, field: str) -> str | None:
         parsed.scheme not in ("http", "https")
         or not parsed.hostname
         or (port is not None and not (1 <= port <= 65535))
-        or any(c.isspace() for c in value)
+        or any(c.isspace() or ord(c) < 0x20 or ord(c) == 0x7F for c in value)
     ):
         raise InputError(f"{field}: must be an http(s) URL, got {value!r}")
     if len(value) > 2083:
@@ -75,6 +75,8 @@ def check_email(value: str | None, field: str = "email") -> str | None:
     if value is None:
         return None
     check_text(value, field, 320)
+    if any(ord(c) < 0x20 or ord(c) == 0x7F for c in value):
+        raise InputError(f"{field}: must not contain control characters")
     if not EMAIL_PATTERN.match(value):
         raise InputError(f"{field}: must be an email address, got {value!r}")
     local, _, domain = value.partition("@")

@@ -154,4 +154,12 @@ async def test_blank_or_empty_error_details_fall_back_cleanly():
     assert _describe_error(httpx.Response(404, json={"detail": ""})) == "Not found in the tracker."
     assert _describe_error(httpx.Response(404, json={"detail": "   "})) == "Not found in the tracker."
     assert _describe_error(httpx.Response(422, json={"detail": []})) == "The tracker rejected the request."
+    assert (
+        _describe_error(httpx.Response(422, json={"detail": [{"loc": ["body", "role"], "msg": "  "}]}))
+        == "The tracker rejected the request: role: invalid value"
+    )
+    assert (
+        _describe_error(httpx.Response(422, json={"detail": [{"loc": ["body", "role"], "msg": None}]}))
+        == "The tracker rejected the request: role: invalid value"
+    )
     assert _describe_error(httpx.Response(500, json={"detail": ""})) == "The tracker returned HTTP 500."

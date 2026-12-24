@@ -23,6 +23,7 @@ class TrackerClient:
             base_url=settings.base_url,
             headers=headers,
             timeout=settings.timeout,
+            follow_redirects=False,
             transport=transport,
         )
 
@@ -168,7 +169,8 @@ def _describe_error(response: httpx.Response) -> str:
                 if isinstance(raw_loc, list)
                 else ""
             )
-            msg = str(err.get("msg", "invalid value"))
+            raw_msg = err.get("msg")
+            msg = str(raw_msg).strip() if raw_msg is not None and str(raw_msg).strip() else "invalid value"
             problems.append(f"{loc}: {msg}" if loc else msg)
         if not problems:
             return "The tracker rejected the request."

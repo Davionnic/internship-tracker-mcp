@@ -117,6 +117,9 @@ def test_check_email_accepts_addresses(value):
         "jane@sub.-example.com",
         "jane\x07@example.com",
         "jane@example.com\x7f",
+        "a" * 65 + "@example.com",
+        "jane@" + "a" * 64 + ".com",
+        "jane@" + ".".join(["a" * 63] * 4) + ".com",
     ],
 )
 def test_check_email_rejects_invalid_addresses(value):

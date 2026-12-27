@@ -80,6 +80,12 @@ def check_email(value: str | None, field: str = "email") -> str | None:
     if not EMAIL_PATTERN.match(value):
         raise InputError(f"{field}: must be an email address, got {value!r}")
     local, _, domain = value.partition("@")
+    if len(local) > 64:
+        raise InputError(f"{field}: email local part must be at most 64 characters")
+    if len(domain) > 253 or any(len(label) > 63 for label in domain.split(".")):
+        raise InputError(
+            f"{field}: email domain must be at most 253 characters with labels of at most 63 characters"
+        )
     if not local or local.startswith(".") or local.endswith(".") or ".." in local:
         raise InputError(
             f"{field}: email local part must not start/end with a dot or have consecutive dots"

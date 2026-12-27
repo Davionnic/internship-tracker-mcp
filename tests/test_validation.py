@@ -50,7 +50,10 @@ def test_check_date_accepts_iso_dates(value):
     assert check_date(value, "deadline") == value
 
 
-@pytest.mark.parametrize("value", ["2026-12-19T00:00:00", "19-12-2026", "1734566400", "2026-1-1", "2026-12-19\n"])
+@pytest.mark.parametrize(
+    "value",
+    ["2026-12-19T00:00:00", "19-12-2026", "1734566400", "2026-1-1", "2026-12-19\n", "٢٠٢٦-١٢-١٩"],
+)
 def test_check_date_rejects_other_formats(value):
     with pytest.raises(InputError, match="YYYY-MM-DD"):
         check_date(value, "deadline")

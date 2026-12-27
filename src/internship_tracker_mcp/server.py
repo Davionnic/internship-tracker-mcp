@@ -118,7 +118,7 @@ async def get_application(
 
 
 DateText = Annotated[
-    str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$", description="Date in YYYY-MM-DD format")
+    str, Field(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$", description="Date in YYYY-MM-DD format")
 ]
 RequiredName = Annotated[str, Field(min_length=1, max_length=200)]
 

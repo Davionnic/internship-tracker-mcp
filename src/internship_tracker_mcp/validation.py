@@ -90,14 +90,21 @@ def check_email(value: str | None, field: str = "email") -> str | None:
         raise InputError(
             f"{field}: email local part must not start/end with a dot or have consecutive dots"
         )
+    labels = domain.split(".")
+    label_re = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$")
     if (
         not domain
         or domain.startswith(".")
         or domain.endswith(".")
         or ".." in domain
-        or any(label.startswith("-") or label.endswith("-") for label in domain.split("."))
+        or len(labels) < 2
+        or not all(label_re.match(label) for label in labels)
     ):
         raise InputError(
-            f"{field}: email domain must not have empty labels, consecutive dots, or leading/trailing hyphens"
+            f"{field}: email domain must have valid ASCII labels without empty labels or leading/trailing hyphens"
+        )
+    if not labels[-1].isalpha() or len(labels[-1]) < 2:
+        raise InputError(
+            f"{field}: email top-level domain must be alphabetic and at least 2 characters"
         )
     return value

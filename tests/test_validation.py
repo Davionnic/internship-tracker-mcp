@@ -76,6 +76,8 @@ def test_check_url_accepts_http_urls(value):
         "http://127.0.0.1:99999",
         "https://example.com/\x07",
         "https://example.com/\x7f",
+        "https://example.com/\x80",
+        "https://example.com/\x9f",
     ],
 )
 def test_check_url_rejects_other_values(value):
@@ -117,6 +119,8 @@ def test_check_email_accepts_addresses(value):
         "jane@sub.-example.com",
         "jane\x07@example.com",
         "jane@example.com\x7f",
+        "jane\x80@example.com",
+        "jane@example.com\x9f",
         "a" * 65 + "@example.com",
         "jane@" + "a" * 64 + ".com",
         "jane@" + ".".join(["a" * 63] * 4) + ".com",
@@ -152,6 +156,7 @@ def test_settings_rejects_base_url_with_internal_whitespace():
         "http://127.0.0.1:8000/\x1f/api",
         "http://127.0.0.1:8000/\x07",
         "http://127.0.0.1:8000/\x7f",
+        "http://127.0.0.1:8000/\x80",
         "http://127.0.0.1:8000?a=1",
         "http://127.0.0.1:8000?",
         "http://127.0.0.1:8000/api?",

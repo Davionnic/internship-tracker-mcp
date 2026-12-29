@@ -74,7 +74,7 @@ def check_url(value: str | None, field: str) -> str | None:
 def check_email(value: str | None, field: str = "email") -> str | None:
     if value is None:
         return None
-    check_text(value, field, 320)
+    check_text(value, field, 254)
     if any(ord(c) < 0x20 or 0x7F <= ord(c) <= 0x9F for c in value):
         raise InputError(f"{field}: must not contain control characters")
     if not EMAIL_PATTERN.match(value):
@@ -82,6 +82,8 @@ def check_email(value: str | None, field: str = "email") -> str | None:
     local, _, domain = value.partition("@")
     if len(local) > 64:
         raise InputError(f"{field}: email local part must be at most 64 characters")
+    if not re.match(r"^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+\Z", local):
+        raise InputError(f"{field}: email local part contains invalid characters")
     if len(domain) > 253 or any(len(label) > 63 for label in domain.split(".")):
         raise InputError(
             f"{field}: email domain must be at most 253 characters with labels of at most 63 characters"

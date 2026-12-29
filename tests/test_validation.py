@@ -128,6 +128,11 @@ def test_check_email_accepts_addresses(value):
         "a" * 65 + "@example.com",
         "jane@" + "a" * 64 + ".com",
         "jane@" + ".".join(["a" * 63] * 4) + ".com",
+        "a\"b@example.com",
+        "a,b@example.com",
+        "a;b@example.com",
+        "é@example.com",
+        "a" * 64 + "@" + ".".join(["b" * 63] * 3) + ".com",
     ],
 )
 def test_check_email_rejects_invalid_addresses(value):

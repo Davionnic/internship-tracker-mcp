@@ -370,7 +370,7 @@ async def list_contacts(application_id: ApplicationId) -> dict[str, Any]:
 async def add_contact(
     application_id: ApplicationId,
     name: Annotated[RequiredName, Field(description="Contact's name")],
-    email: Annotated[str | None, Field(max_length=320, description="Email address")] = None,
+    email: Annotated[str | None, Field(max_length=254, description="Email address")] = None,
     phone: Annotated[str | None, Field(max_length=50, description="Phone number")] = None,
     linkedin: Annotated[str | None, Field(description="LinkedIn profile URL (http or https)")] = None,
     notes: Annotated[str | None, Field(max_length=2000, description="Notes about the contact")] = None,
@@ -385,7 +385,7 @@ async def add_contact(
 async def update_contact(
     contact_id: ContactId,
     name: Annotated[str | None, Field(max_length=200, description="New name")] = None,
-    email: Annotated[str | None, Field(max_length=320, description="New email address")] = None,
+    email: Annotated[str | None, Field(max_length=254, description="New email address")] = None,
     phone: Annotated[str | None, Field(max_length=50, description="New phone number")] = None,
     linkedin: Annotated[
         str | None, Field(description="New LinkedIn profile URL (http or https)")

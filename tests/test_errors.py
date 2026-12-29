@@ -118,6 +118,22 @@ async def test_json_of_the_wrong_shape_is_reported(respond_with):
         assert "unexpected JSON" in await error_message(tool, args)
 
 
+def test_describe_error_ignores_blank_422_items_and_loc_parts():
+    from internship_tracker_mcp.client import _describe_error
+
+    assert _describe_error(httpx.Response(422, json={"detail": [""]})) == "The tracker rejected the request."
+    assert (
+        _describe_error(httpx.Response(422, json={"detail": ["   ", None]}))
+        == "The tracker rejected the request."
+    )
+    assert (
+        _describe_error(
+            httpx.Response(422, json={"detail": [{"loc": ["body", "", None], "msg": "bad"}]})
+        )
+        == "The tracker rejected the request: bad"
+    )
+
+
 async def test_list_endpoint_returning_an_object_is_reported(respond_with):
     respond_with(httpx.Response(200, json={"detail": "x"}))
     assert "expected a list of records" in await error_message("list_applications", {})

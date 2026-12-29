@@ -161,11 +161,18 @@ def _describe_error(response: httpx.Response) -> str:
         problems = []
         for err in detail:
             if not isinstance(err, dict):
-                problems.append(str(err))
+                if err is not None:
+                    text = str(err).strip()
+                    if text:
+                        problems.append(text)
                 continue
             raw_loc = err.get("loc")
             loc = (
-                ".".join(str(p) for p in raw_loc if p not in ("body", "query"))
+                ".".join(
+                    str(p).strip()
+                    for p in raw_loc
+                    if p is not None and p not in ("body", "query") and str(p).strip()
+                )
                 if isinstance(raw_loc, list)
                 else ""
             )

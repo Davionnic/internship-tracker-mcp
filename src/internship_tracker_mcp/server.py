@@ -190,8 +190,9 @@ async def update_application(
         "follow_up_date": _validate(check_date, follow_up_date, "follow_up_date"),
     }
     changes.update({k: v for k, v in optional.items() if v is not None})
+    set_fields = set(changes)
     for field in clear_fields or []:
-        if field in changes:
+        if field in set_fields:
             raise ToolError(f"{field}: cannot be given a new value and listed in clear_fields")
         changes[field] = None
     if not changes:
@@ -400,8 +401,9 @@ async def update_contact(
     if name is not None:
         changes["name"] = _validate(check_text, name, "name", 200, required=True)
     changes.update(_contact_fields(email, phone, linkedin, notes))
+    set_fields = set(changes)
     for field in clear_fields or []:
-        if field in changes:
+        if field in set_fields:
             raise ToolError(f"{field}: cannot be given a new value and listed in clear_fields")
         changes[field] = None
     if not changes:

@@ -48,6 +48,15 @@ async def test_clear_fields_sets_them_to_null(client, tracker):
     assert json.loads(tracker.requests[-1].content) == {"deadline": None, "notes": None}
 
 
+async def test_duplicate_clear_fields_do_not_raise_conflict(client, tracker):
+    tracker.applications[0]["deadline"] = "2026-12-30"
+    data = result_data(
+        await call("update_application", application_id=1, clear_fields=["deadline", "deadline"])
+    )
+    assert data["deadline"] is None
+    assert json.loads(tracker.requests[-1].content) == {"deadline": None}
+
+
 async def test_clear_fields_can_be_combined_with_other_changes(client, tracker):
     await call("update_application", application_id=1, status="offer", clear_fields=["follow_up_date"])
     assert json.loads(tracker.requests[-1].content) == {"status": "offer", "follow_up_date": None}

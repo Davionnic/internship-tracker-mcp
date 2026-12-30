@@ -156,6 +156,30 @@ def test_settings_rejects_base_url_with_internal_whitespace():
 
 
 @pytest.mark.parametrize(
+    ("tool", "args"),
+    [
+        ("add_application", {"company": "Acme\x07", "role": "Intern"}),
+        ("update_application", {"application_id": 1, "role": "Intern\x80"}),
+        ("add_contact", {"application_id": 1, "name": "Jane\n", "phone": "555"}),
+        ("add_contact", {"application_id": 1, "name": "Jane", "phone": "   "}),
+        ("update_contact", {"contact_id": 1, "phone": "555\x7f"}),
+    ],
+)
+async def test_single_line_text_and_phone_validation_reject_bad_values(client, tracker, tool, args):
+    with pytest.raises(ToolError):
+        await call(tool, **args)
+    assert tracker.requests == []
+
+
+async def test_add_contact_strips_phone_whitespace(client, tracker):
+    import json
+
+    await call("add_contact", application_id=1, name="Jane", phone="  555-0100  ")
+    sent = json.loads(tracker.requests[-1].content)
+    assert sent["phone"] == "555-0100"
+
+
+@pytest.mark.parametrize(
     "bad_url",
     [
         "http://[::1",

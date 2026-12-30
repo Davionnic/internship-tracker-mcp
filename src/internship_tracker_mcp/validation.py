@@ -20,13 +20,23 @@ class InputError(TrackerError):
     """A tool argument is invalid. Subclasses TrackerError so tools report it the same way."""
 
 
-def check_text(value: str | None, field: str, max_length: int, *, required: bool = False) -> str | None:
-    """Reject NUL characters, over-long text and (for required fields) blank values."""
+def check_text(
+    value: str | None,
+    field: str,
+    max_length: int,
+    *,
+    required: bool = False,
+    allow_control: bool = True,
+    strip: bool = False,
+) -> str | None:
+    """Reject NUL characters, optional control characters, over-long text, and blank values."""
     if value is None:
         return None
     if "\x00" in value:
         raise InputError(f"{field}: NUL characters are not allowed")
-    if required:
+    if not allow_control and any(ord(c) < 0x20 or 0x7F <= ord(c) <= 0x9F for c in value):
+        raise InputError(f"{field}: control characters are not allowed")
+    if required or strip:
         value = value.strip()
         if not value:
             raise InputError(f"{field}: must not be blank")

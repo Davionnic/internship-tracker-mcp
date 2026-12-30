@@ -138,8 +138,8 @@ async def add_application(
 ) -> dict[str, Any]:
     """Add a new internship application to the tracker and return the stored record."""
     payload: dict[str, Any] = {
-        "company": _validate(check_text, company, "company", 200, required=True),
-        "role": _validate(check_text, role, "role", 200, required=True),
+        "company": _validate(check_text, company, "company", 200, required=True, allow_control=False),
+        "role": _validate(check_text, role, "role", 200, required=True, allow_control=False),
         "status": status,
     }
     optional = {
@@ -177,9 +177,9 @@ async def update_application(
     """Update some fields of an application. Fields left out stay unchanged; use clear_fields to empty one."""
     changes: dict[str, Any] = {}
     if company is not None:
-        changes["company"] = _validate(check_text, company, "company", 200, required=True)
+        changes["company"] = _validate(check_text, company, "company", 200, required=True, allow_control=False)
     if role is not None:
-        changes["role"] = _validate(check_text, role, "role", 200, required=True)
+        changes["role"] = _validate(check_text, role, "role", 200, required=True, allow_control=False)
     if status is not None:
         changes["status"] = status
     optional = {
@@ -352,7 +352,7 @@ def _contact_fields(
 ) -> dict[str, Any]:
     checked = {
         "email": _validate(check_email, email),
-        "phone": _validate(check_text, phone, "phone", 50),
+        "phone": _validate(check_text, phone, "phone", 50, allow_control=False, strip=True),
         "linkedin": _validate(check_url, linkedin, "linkedin"),
         "notes": _validate(check_text, notes, "notes", 2000),
     }
@@ -376,7 +376,9 @@ async def add_contact(
     notes: Annotated[str | None, Field(max_length=2000, description="Notes about the contact")] = None,
 ) -> dict[str, Any]:
     """Add a recruiter contact to an application and return the stored contact."""
-    payload: dict[str, Any] = {"name": _validate(check_text, name, "name", 200, required=True)}
+    payload: dict[str, Any] = {
+        "name": _validate(check_text, name, "name", 200, required=True, allow_control=False)
+    }
     payload.update(_contact_fields(email, phone, linkedin, notes))
     return await _call(get_client().create_contact(application_id, payload))
 
@@ -399,7 +401,7 @@ async def update_contact(
     """Update some fields of a recruiter contact. Fields left out stay unchanged; use clear_fields to empty one."""
     changes: dict[str, Any] = {}
     if name is not None:
-        changes["name"] = _validate(check_text, name, "name", 200, required=True)
+        changes["name"] = _validate(check_text, name, "name", 200, required=True, allow_control=False)
     changes.update(_contact_fields(email, phone, linkedin, notes))
     set_fields = set(changes)
     for field in clear_fields or []:

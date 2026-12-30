@@ -37,12 +37,12 @@ def check_text(
         return None
     if "\x00" in value:
         raise InputError(f"{field}: NUL characters are not allowed")
+    if (required or strip) and not value.strip():
+        raise InputError(f"{field}: must not be blank")
     if not allow_control and any(ord(c) < 0x20 or 0x7F <= ord(c) <= 0x9F for c in value):
         raise InputError(f"{field}: control characters are not allowed")
     if required or strip:
         value = value.strip()
-        if not value:
-            raise InputError(f"{field}: must not be blank")
     if len(value) > max_length:
         raise InputError(f"{field}: must be at most {max_length} characters")
     return value

@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import ipaddress
 import math
 import os
 from dataclasses import dataclass
 from urllib.parse import urlparse
+
+from pydantic import HttpUrl, TypeAdapter, ValidationError
 
 DEFAULT_BASE_URL = "http://127.0.0.1:8000"
 DEFAULT_TIMEOUT_SECONDS = 10.0
@@ -48,6 +51,19 @@ class Settings:
             raise ConfigError(
                 f"TRACKER_BASE_URL must be an http(s) URL, got {base_url!r}"
             )
+        try:
+            ipaddress.IPv4Address(parsed.hostname)
+        except ValueError:
+            if all(part.isdigit() for part in parsed.hostname.split(".")):
+                raise ConfigError(
+                    f"TRACKER_BASE_URL must be an http(s) URL, got {base_url!r}"
+                )
+        try:
+            TypeAdapter(HttpUrl).validate_python(base_url)
+        except ValidationError as exc:
+            raise ConfigError(
+                f"TRACKER_BASE_URL must be an http(s) URL, got {base_url!r}"
+            ) from exc
         base_url = base_url.rstrip("/")
 
         api_key = env.get("TRACKER_API_KEY", "").strip() or None

@@ -84,3 +84,15 @@ async def test_unreachable_tracker_is_reported(client, tracker):
     tracker.down = True
     with pytest.raises(ToolError, match="Could not connect"):
         await call("application_stats")
+
+
+@pytest.mark.parametrize("bad_date", ["", "not-a-date", "2026-02-30", "12/20/2026"])
+async def test_invalid_date_applied_is_reported(bad_date):
+    tracker = FakeTracker([make_app(1, status="applied", date_applied=bad_date)])
+    c = TrackerClient(Settings(base_url=BASE_URL), transport=httpx.MockTransport(tracker.handler))
+    server.set_client(c)
+    try:
+        with pytest.raises(ToolError, match="unexpected date_applied value"):
+            await call("application_stats")
+    finally:
+        server.set_client(None)

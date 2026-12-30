@@ -12,7 +12,7 @@ from pydantic import Field
 from . import __version__
 from .client import TrackerClient, TrackerError
 from .config import ConfigError, Settings
-from .validation import check_date, check_email, check_text, check_url
+from .validation import InputError, check_date, check_email, check_text, check_url
 
 STATUSES = ("applied", "assessment", "interview", "offer", "rejected", "withdrawn")
 # Same as CLOSED_STATUSES in the tracker: these no longer need reminders.
@@ -316,10 +316,17 @@ async def application_stats() -> dict[str, Any]:
                 f"The tracker returned an unexpected status value {status!r} for /applications."
             )
         applied = application["date_applied"]
-        if applied is not None and not isinstance(applied, str):
-            raise ToolError(
-                f"The tracker returned an unexpected date_applied value {applied!r} for /applications."
-            )
+        if applied is not None:
+            if not isinstance(applied, str):
+                raise ToolError(
+                    f"The tracker returned an unexpected date_applied value {applied!r} for /applications."
+                )
+            try:
+                check_date(applied, "date_applied")
+            except InputError as exc:
+                raise ToolError(
+                    f"The tracker returned an unexpected date_applied value {applied!r} for /applications."
+                ) from exc
         by_status[status] += 1
 
     total = len(applications)

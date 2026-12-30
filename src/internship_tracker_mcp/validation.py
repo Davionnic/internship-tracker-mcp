@@ -6,9 +6,9 @@ request is sent, instead of as a 422 from the tracker.
 
 from __future__ import annotations
 
+import ipaddress
 import re
 from datetime import date
-import ipaddress
 from urllib.parse import urlparse
 
 from pydantic import HttpUrl, TypeAdapter, ValidationError

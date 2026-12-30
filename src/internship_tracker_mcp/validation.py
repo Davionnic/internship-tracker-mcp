@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import re
 from datetime import date
+import ipaddress
 from urllib.parse import urlparse
+
+from pydantic import HttpUrl, TypeAdapter, ValidationError
 
 from .client import TrackerError
 
@@ -78,6 +81,15 @@ def check_url(value: str | None, field: str) -> str | None:
         raise InputError(f"{field}: must be an http(s) URL, got {value!r}")
     if len(value) > 2083:
         raise InputError(f"{field}: URL is too long")
+    try:
+        ipaddress.IPv4Address(parsed.hostname)
+    except ValueError:
+        if all(part.isdigit() for part in parsed.hostname.split(".")):
+            raise InputError(f"{field}: must be an http(s) URL, got {value!r}")
+    try:
+        TypeAdapter(HttpUrl).validate_python(value)
+    except ValidationError as exc:
+        raise InputError(f"{field}: must be an http(s) URL, got {value!r}") from exc
     return value
 
 

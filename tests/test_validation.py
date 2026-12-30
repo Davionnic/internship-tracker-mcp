@@ -182,6 +182,9 @@ async def test_add_contact_strips_phone_whitespace(client, tracker):
 @pytest.mark.parametrize(
     "bad_url",
     [
+        "https://999.999.999.999/job",
+        "http://256.1.1.1/",
+        "http://1.2.3.4.5/",
         "http://[::1",
         "http://127.0.0.1:abc",
         "http://127.0.0.1:99999",

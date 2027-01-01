@@ -57,7 +57,9 @@ class TrackerClient:
     async def aclose(self) -> None:
         await self._http.aclose()
 
-    async def request(self, method: str, path: str, **kwargs: Any) -> Any:
+    async def request(
+        self, method: str, path: str, *, missing_route_message: str | None = None, **kwargs: Any
+    ) -> Any:
         try:
             response = await self._http.request(method, path, **kwargs)
         except httpx.TimeoutException as exc:
@@ -88,6 +90,13 @@ class TrackerClient:
             and _stats_unavailable(response)
         ):
             raise StatsUnavailable("The tracker does not implement /applications/stats.")
+        if response.status_code == 404 and missing_route_message is not None:
+            try:
+                body = response.json()
+            except ValueError:
+                body = None
+            if isinstance(body, dict) and body.get("detail") == "Not Found":
+                raise TrackerError(missing_route_message)
         if response.status_code >= 400:
             raise TrackerError(_describe_error(response))
         if response.status_code == 204:
@@ -134,6 +143,16 @@ class TrackerClient:
     async def get_application(self, application_id: int) -> dict:
         return await self._object(
             "GET", f"/applications/{application_id}", keys=("id", "company", "role")
+        )
+
+    async def get_application_history(self, application_id: int) -> list[dict]:
+        return await self._list(
+            "GET", f"/applications/{application_id}/history",
+            missing_route_message=(
+                "The tracker does not provide application status history at this endpoint. "
+                "Update the tracker backend or check TRACKER_BASE_URL. "
+                "No status history can be inferred from the current application status."
+            ),
         )
 
     async def list_contacts(self, application_id: int) -> list[dict]:

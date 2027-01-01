@@ -4,7 +4,7 @@ A [Model Context Protocol](https://modelcontextprotocol.io) server that lets AI
 assistants such as Claude Desktop or Antigravity work with the
 [internship application tracker](https://github.com/Davionnic/internship-application-tracker)
 API. It can list, search, add, update and delete applications, manage recruiter
-contacts, and report upcoming deadlines, follow-ups and statistics.
+contacts, and report recorded status history, upcoming deadlines, follow-ups and statistics.
 
 The server talks to MCP clients over stdio and calls the tracker over HTTP.
 
@@ -123,6 +123,7 @@ Statuses are `applied`, `assessment`, `interview`, `offer`, `rejected` and
 | --- | --- |
 | `list_applications` | List applications, optionally filtered by `status` or a search `query` (company, role, notes; up to 200 characters), sorted by `sort_by` / `order`, and limited with `limit` (1 to 500). Returns `total_matching`, `returned` and `applications`. |
 | `get_application` | Get one application by `application_id`. Set `include_contacts` to also return its recruiter contacts. Reports a not-found error for unknown ids. |
+| `get_application_history` | Return the recorded status transitions for one `application_id` (oldest first), with event IDs, previous/new statuses and UTC timestamps. |
 | `add_application` | Add an application with `company` and `role` (required), plus optional `link`, `date_applied`, `status` (default `applied`), `notes`, `deadline` and `follow_up_date`. Returns the stored record. |
 | `update_application` | Change some fields of an application by `application_id`; fields left out stay unchanged. `clear_fields` empties optional fields (`link`, `date_applied`, `notes`, `deadline`, `follow_up_date`). Returns the updated record. |
 | `delete_application` | Delete an application and its contacts by `application_id`. Without `confirm=true` nothing is deleted; the tool shows what would be deleted. |
@@ -138,6 +139,13 @@ instead of downloading all application records (including private notes) and
 reminder details. Older tracker versions that do not implement the endpoint
 fall back to the previous two-request calculation. Other API errors are shown
 rather than silently falling back.
+
+For example, ask your MCP client: **Show the status timeline for application 42.**
+The tool returns `application_id`, `count`, and `events`; each event records when
+the status changed, with `previous_status: null` for a newly created application.
+An empty history on a supported backend means no transitions have been recorded
+since tracking was enabled. An older backend without the endpoint returns an
+upgrade hint instead of a fabricated timeline or empty success.
 
 ### Input checks and errors
 

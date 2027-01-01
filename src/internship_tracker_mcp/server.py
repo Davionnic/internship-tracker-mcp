@@ -7,7 +7,7 @@ from typing import Annotated, Any, Literal, NoReturn
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
-from pydantic import Field
+from pydantic import BaseModel, Field, ValidationError
 
 from . import __version__
 from .client import StatsUnavailable, TrackerClient, TrackerError
@@ -115,6 +115,44 @@ async def get_application(
         application = dict(application)
         application["contacts"] = await _call(client.list_contacts(application_id))
     return application
+
+
+class StatusHistoryEvent(BaseModel):
+    id: Annotated[int, Field(strict=True, ge=1, le=MAX_ID)]
+    application_id: Annotated[int, Field(strict=True, ge=1, le=MAX_ID)]
+    previous_status: Status | None
+    status: Status
+    changed_at: Annotated[str, Field(strict=True, min_length=1, description="Recorded UTC time")]
+
+
+class ApplicationStatusHistory(BaseModel):
+    application_id: ApplicationId
+    count: int
+    events: list[StatusHistoryEvent]
+
+
+@mcp.tool()
+async def get_application_history(application_id: ApplicationId) -> ApplicationStatusHistory:
+    """Get recorded status transitions, oldest first, for one application.
+
+    Older records may have no recorded events; the tracker never invents past transitions.
+    """
+    rows = await _call(get_client().get_application_history(application_id))
+    try:
+        events = [StatusHistoryEvent.model_validate(row) for row in rows]
+    except ValidationError as exc:
+        raise ToolError(
+            "The tracker returned unexpected status history records. "
+            "Check that TRACKER_BASE_URL points at the tracker API."
+        ) from exc
+    last_id = 0
+    for event in events:
+        if event.application_id != application_id or event.id <= last_id:
+            raise ToolError(
+                "The tracker returned status history for the wrong application or out of order."
+            )
+        last_id = event.id
+    return ApplicationStatusHistory(application_id=application_id, count=len(events), events=events)
 
 
 DateText = Annotated[

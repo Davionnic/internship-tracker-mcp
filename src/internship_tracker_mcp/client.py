@@ -13,6 +13,33 @@ class TrackerError(Exception):
     """An error while talking to the tracker, with a message safe to show to the client."""
 
 
+class StatsUnavailable(TrackerError):
+    """An older tracker does not implement the summary endpoint."""
+
+
+def _stats_unavailable(response: httpx.Response) -> bool:
+    """Recognize missing routes, not application-level validation failures."""
+    try:
+        body = response.json()
+    except ValueError:
+        return False
+    if not isinstance(body, dict):
+        return False
+    detail = body.get("detail")
+    if response.status_code == 404:
+        return detail == "Not Found"
+    # Older FastAPI routers can match /stats to /applications/{application_id}.
+    return (
+        response.status_code == 422
+        and isinstance(detail, list)
+        and len(detail) == 1
+        and isinstance(detail[0], dict)
+        and detail[0].get("loc") == ["path", "application_id"]
+        and detail[0].get("type") in ("int_parsing", "type_error.integer")
+        and detail[0].get("input", "stats") == "stats"
+    )
+
+
 class TrackerClient:
     def __init__(self, settings: Settings, transport: httpx.AsyncBaseTransport | None = None):
         headers = {"Accept": "application/json"}
@@ -54,6 +81,13 @@ class TrackerClient:
                 f"The tracker redirected the request (HTTP {response.status_code}). "
                 "Check that TRACKER_BASE_URL points at the tracker API and not at a login page."
             )
+        if (
+            response.status_code in (404, 422)
+            and method == "GET"
+            and path == "/applications/stats"
+            and _stats_unavailable(response)
+        ):
+            raise StatsUnavailable("The tracker does not implement /applications/stats.")
         if response.status_code >= 400:
             raise TrackerError(_describe_error(response))
         if response.status_code == 204:
@@ -115,6 +149,9 @@ class TrackerClient:
 
     async def delete_application(self, application_id: int) -> None:
         await self.request("DELETE", f"/applications/{application_id}")
+
+    async def application_stats(self) -> dict:
+        return await self._object("GET", "/applications/stats")
 
     async def list_due(self, days: int) -> dict:
         return await self._object(

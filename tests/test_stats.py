@@ -96,3 +96,115 @@ async def test_invalid_date_applied_is_reported(bad_date):
             await call("application_stats")
     finally:
         server.set_client(None)
+
+
+def summary_payload():
+    return {
+        "total": 7,
+        "by_status": {
+            "applied": 2, "assessment": 1, "interview": 1,
+            "offer": 1, "rejected": 1, "withdrawn": 1,
+        },
+        "open": 4,
+        "closed": 3,
+        "response_rate": 0.667,
+        "offer_rate": 0.167,
+        "first_date_applied": "2026-11-20",
+        "last_date_applied": "2026-12-10",
+        "overdue_reminders": 1,
+        "reminders_due_next_7_days": 1,
+    }
+
+
+@pytest.fixture()
+def summary_response(stats_tracker):
+    """Expose the newer stats endpoint and retain the old endpoints as a fallback."""
+    requests = []
+    state = {"status": 200, "body": summary_payload()}
+
+    def handler(request):
+        requests.append(request)
+        if request.url.path == "/applications/stats":
+            return httpx.Response(state["status"], json=state["body"])
+        return stats_tracker.handler(request)
+
+    c = TrackerClient(Settings(base_url=BASE_URL), transport=httpx.MockTransport(handler))
+    server.set_client(c)
+    yield state, requests
+    server.set_client(None)
+
+
+async def test_summary_uses_one_aggregate_request_and_matches_legacy(summary_response):
+    state, requests = summary_response
+    modern = result_data(await call("application_stats"))
+    assert modern == summary_payload()
+    assert [(r.method, r.url.path) for r in requests] == [("GET", "/applications/stats")]
+
+    requests.clear()
+    state.update(status=404, body={"detail": "Not Found"})
+    legacy = result_data(await call("application_stats"))
+    assert legacy == modern
+    assert [r.url.path for r in requests] == [
+        "/applications/stats", "/applications", "/applications/due",
+    ]
+    assert requests[-1].url.params["days"] == "7"
+
+
+async def test_summary_preserves_null_rates_and_never_returns_extra_fields(summary_response):
+    state, requests = summary_response
+    data = summary_payload()
+    data.update(
+        total=0, open=0, closed=0,
+        by_status=dict.fromkeys(data["by_status"], 0),
+        response_rate=None, offer_rate=None,
+        first_date_applied=None, last_date_applied=None,
+        overdue_reminders=0, reminders_due_next_7_days=0,
+    )
+    state["body"] = {**data, "unexpected_private_notes": "do not return this"}
+    assert result_data(await call("application_stats")) == data
+    assert len(requests) == 1
+
+
+async def test_route_level_422_supports_older_fastapi_tracker(summary_response):
+    state, requests = summary_response
+    state.update(status=422, body={"detail": [{
+        "type": "int_parsing", "loc": ["path", "application_id"], "input": "stats",
+        "msg": "Input should be a valid integer",
+    }]})
+    assert result_data(await call("application_stats")) == summary_payload()
+    assert [r.url.path for r in requests] == [
+        "/applications/stats", "/applications", "/applications/due",
+    ]
+
+
+@pytest.mark.parametrize(("status", "body"), [
+    (401, {"detail": "Unauthorized"}),
+    (403, {"detail": "Forbidden"}),
+    (404, {"detail": "Account not found"}),
+    (422, {"detail": [{"loc": ["query", "days"], "msg": "invalid value"}]}),
+    (500, {"detail": "Invalid stored status"}),
+])
+async def test_real_http_errors_do_not_download_application_records(summary_response, status, body):
+    state, requests = summary_response
+    state.update(status=status, body=body)
+    with pytest.raises(ToolError):
+        await call("application_stats")
+    assert [r.url.path for r in requests] == ["/applications/stats"]
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("by_status", {"applied": 7}),
+    ("total", True),
+    ("total", 6),
+    ("reminders_due_next_7_days", -1),
+    ("offer_rate", 0.5),
+    ("response_rate", None),
+    ("first_date_applied", "2026-02-30"),
+    ("last_date_applied", "2026-01-01"),
+])
+async def test_malformed_summary_is_reported_without_legacy_fallback(summary_response, field, value):
+    state, requests = summary_response
+    state["body"][field] = value
+    with pytest.raises(ToolError, match="unexpected JSON for /applications/stats"):
+        await call("application_stats")
+    assert len(requests) == 1

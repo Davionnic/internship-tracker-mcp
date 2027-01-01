@@ -133,6 +133,12 @@ Statuses are `applied`, `assessment`, `interview`, `offer`, `rejected` and
 | `update_contact` | Change some fields of the contact `contact_id`; fields left out stay unchanged. `clear_fields` empties `email`, `phone`, `linkedin` or `notes`. Returns the updated contact. |
 | `delete_contact` | Delete the contact `contact_id`. Without `confirm=true` nothing is deleted; the tool shows which contact would be deleted. |
 
+The stats tool requests the tracker’s aggregate endpoint directly: one request
+instead of downloading all application records (including private notes) and
+reminder details. Older tracker versions that do not implement the endpoint
+fall back to the previous two-request calculation. Other API errors are shown
+rather than silently falling back.
+
 ### Input checks and errors
 
 - Company, role and contact names must not be blank. Links and LinkedIn URLs

@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 import sys
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, NoReturn
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
 from . import __version__
-from .client import TrackerClient, TrackerError
+from .client import StatsUnavailable, TrackerClient, TrackerError
 from .config import ConfigError, Settings
 from .validation import InputError, check_date, check_email, check_text, check_url
 
@@ -299,6 +299,76 @@ def _rate(part: int, whole: int) -> float | None:
 async def application_stats() -> dict[str, Any]:
     """Summarize the applications: totals per status, response and offer rates, and reminders due."""
     client = get_client()
+    try:
+        summary = await client.application_stats()
+    except StatsUnavailable:
+        return await _legacy_application_stats(client)
+    except TrackerError as exc:
+        raise ToolError(str(exc)) from exc
+    return _check_stats_summary(summary)
+
+
+def _check_stats_summary(summary: dict) -> dict[str, Any]:
+    """Keep the existing MCP result contract without exposing individual records."""
+
+    def invalid(field: str) -> NoReturn:
+        raise ToolError(
+            f"The tracker returned unexpected JSON for /applications/stats: invalid {field}. "
+            "Check that TRACKER_BASE_URL points at the tracker API."
+        )
+
+    counts = ("total", "open", "closed", "overdue_reminders", "reminders_due_next_7_days")
+    for field in counts:
+        value = summary.get(field)
+        if type(value) is not int or value < 0:
+            invalid(field)
+
+    by_status = summary.get("by_status")
+    if not isinstance(by_status, dict) or set(by_status) != set(STATUSES):
+        invalid("by_status")
+    if any(type(value) is not int or value < 0 for value in by_status.values()):
+        invalid("by_status")
+
+    total = summary["total"]
+    closed = sum(by_status[status] for status in CLOSED_STATUSES)
+    if (
+        total != sum(by_status.values())
+        or closed != summary["closed"]
+        or total - closed != summary["open"]
+    ):
+        invalid("application counts")
+    eligible = total - by_status["withdrawn"]
+    for field, expected in (
+        ("response_rate", _rate(eligible - by_status["applied"], eligible)),
+        ("offer_rate", _rate(by_status["offer"], eligible)),
+    ):
+        value = summary.get(field)
+        if (
+            field not in summary
+            or (value is not None and type(value) not in (int, float))
+            or value != expected
+        ):
+            invalid(field)
+
+    dates = ("first_date_applied", "last_date_applied")
+    for field in dates:
+        value = summary.get(field)
+        if field not in summary or (value is not None and not isinstance(value, str)):
+            invalid(field)
+        try:
+            check_date(value, field)
+        except InputError:
+            invalid(field)
+    first, last = (summary[field] for field in dates)
+    if (first is None) != (last is None) or (first is not None and (not total or first > last)):
+        invalid("application date range")
+
+    fields = (*counts, "by_status", "response_rate", "offer_rate", *dates)
+    return {field: summary[field] for field in fields}
+
+
+async def _legacy_application_stats(client: TrackerClient) -> dict[str, Any]:
+    """Support trackers that predate the summary endpoint."""
     applications = await _call(client.list_applications())
     if not all("status" in a and "date_applied" in a for a in applications):
         raise ToolError(

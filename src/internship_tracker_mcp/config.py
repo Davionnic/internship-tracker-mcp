@@ -5,6 +5,7 @@ from __future__ import annotations
 import ipaddress
 import math
 import os
+import re
 from dataclasses import dataclass
 from urllib.parse import urlparse
 
@@ -54,7 +55,22 @@ class Settings:
         try:
             ipaddress.IPv4Address(parsed.hostname)
         except ValueError:
-            if all(part.isdigit() for part in parsed.hostname.split(".")):
+            stripped_host = parsed.hostname.rstrip(".")
+            if not stripped_host:
+                raise ConfigError(
+                    f"TRACKER_BASE_URL must be an http(s) URL, got {base_url!r}"
+                )
+            try:
+                ipaddress.IPv4Address(stripped_host)
+            except ValueError:
+                if all(
+                    re.match(r"^(?:0[xX][0-9a-fA-F]+|[0-9]+)\Z", part)
+                    for part in stripped_host.split(".")
+                ):
+                    raise ConfigError(
+                        f"TRACKER_BASE_URL must be an http(s) URL, got {base_url!r}"
+                    )
+            else:
                 raise ConfigError(
                     f"TRACKER_BASE_URL must be an http(s) URL, got {base_url!r}"
                 )

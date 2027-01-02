@@ -84,7 +84,18 @@ def check_url(value: str | None, field: str) -> str | None:
     try:
         ipaddress.IPv4Address(parsed.hostname)
     except ValueError:
-        if all(part.isdigit() for part in parsed.hostname.split(".")):
+        stripped_host = parsed.hostname.rstrip(".")
+        if not stripped_host:
+            raise InputError(f"{field}: must be an http(s) URL, got {value!r}")
+        try:
+            ipaddress.IPv4Address(stripped_host)
+        except ValueError:
+            if all(
+                re.match(r"^(?:0[xX][0-9a-fA-F]+|[0-9]+)\Z", part)
+                for part in stripped_host.split(".")
+            ):
+                raise InputError(f"{field}: must be an http(s) URL, got {value!r}")
+        else:
             raise InputError(f"{field}: must be an http(s) URL, got {value!r}")
     try:
         TypeAdapter(HttpUrl).validate_python(value)

@@ -297,11 +297,17 @@ async def upcoming_deadlines_and_follow_ups(
     _check_due_lists(due)
 
     def wanted(items: list[dict]) -> list[dict]:
-        if kind != "all" and not all("kind" in item for item in items):
-            raise ToolError(
-                "The tracker returned unexpected JSON for /applications/due: items are missing kind. "
-                "Check that TRACKER_BASE_URL points at the tracker API."
-            )
+        if kind != "all":
+            if not all("kind" in item for item in items):
+                raise ToolError(
+                    "The tracker returned unexpected JSON for /applications/due: items are missing kind. "
+                    "Check that TRACKER_BASE_URL points at the tracker API."
+                )
+            if not all(item["kind"] in ("deadline", "follow_up") for item in items):
+                raise ToolError(
+                    "The tracker returned unexpected JSON for /applications/due: invalid kind. "
+                    "Check that TRACKER_BASE_URL points at the tracker API."
+                )
         return [item for item in items if kind == "all" or item["kind"] == kind]
 
     overdue = wanted(due["overdue"]) if include_overdue else []
@@ -325,6 +331,23 @@ def _check_due_lists(due: dict[str, Any]) -> None:
                 f"The tracker returned unexpected JSON for /applications/due: missing {key}. "
                 "Check that TRACKER_BASE_URL points at the tracker API."
             )
+    if not isinstance(due["today"], str):
+        raise ToolError(
+            "The tracker returned unexpected JSON for /applications/due: invalid today. "
+            "Check that TRACKER_BASE_URL points at the tracker API."
+        )
+    try:
+        check_date(due["today"], "today")
+    except InputError as exc:
+        raise ToolError(
+            "The tracker returned unexpected JSON for /applications/due: invalid today. "
+            "Check that TRACKER_BASE_URL points at the tracker API."
+        ) from exc
+    if type(due["days"]) is not int or due["days"] < 0:
+        raise ToolError(
+            "The tracker returned unexpected JSON for /applications/due: invalid days. "
+            "Check that TRACKER_BASE_URL points at the tracker API."
+        )
     for key in ("overdue", "due_soon"):
         if not isinstance(due[key], list) or not all(isinstance(item, dict) for item in due[key]):
             raise ToolError(

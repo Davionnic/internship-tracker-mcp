@@ -38,7 +38,11 @@ _client: TrackerClient | None = None
 def get_client() -> TrackerClient:
     global _client
     if _client is None:
-        _client = TrackerClient(Settings.from_env())
+        try:
+            settings = Settings.from_env()
+        except ConfigError as exc:
+            raise ToolError(str(exc)) from exc
+        _client = TrackerClient(settings)
     return _client
 
 

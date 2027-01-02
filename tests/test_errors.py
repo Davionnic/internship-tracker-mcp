@@ -178,4 +178,11 @@ async def test_blank_or_empty_error_details_fall_back_cleanly():
         _describe_error(httpx.Response(422, json={"detail": [{"loc": ["body", "role"], "msg": None}]}))
         == "The tracker rejected the request: role: invalid value"
     )
+
+
+async def test_invalid_env_config_raises_tool_error(monkeypatch):
+    server.set_client(None)
+    monkeypatch.setenv("TRACKER_BASE_URL", "not-a-url")
+    with pytest.raises(ToolError, match="TRACKER_BASE_URL"):
+        await call("list_applications")
     assert _describe_error(httpx.Response(500, json={"detail": ""})) == "The tracker returned HTTP 500."
